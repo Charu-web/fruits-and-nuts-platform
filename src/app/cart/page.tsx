@@ -80,10 +80,9 @@ export default function DedicatedCartPage() {
     }
   };
 
-  const handleOrderOnWhatsApp = () => {
+  const whatsappLinkResult = React.useMemo(() => {
     const currentItems = cart?.items || [];
-    if (currentItems.length === 0) return;
-    setWhatsappError(null);
+    if (currentItems.length === 0) return null;
 
     const origin =
       typeof window !== "undefined" && window.location?.origin
@@ -110,15 +109,22 @@ export default function DedicatedCartPage() {
       appBaseUrl: origin,
     });
 
-    const linkResult = createWhatsAppOrderLink(message);
-    if (!linkResult.isConfigured || !linkResult.url) {
+    return createWhatsAppOrderLink(message);
+  }, [cart?.items, subtotal, discount, shippingFee, giftWrapFee, isGiftWrapSelected, giftMessage, estimatedTotal]);
+
+  const handleOrderOnWhatsApp = () => {
+    const currentItems = cart?.items || [];
+    if (currentItems.length === 0) return;
+    setWhatsappError(null);
+
+    if (!whatsappLinkResult?.isConfigured || !whatsappLinkResult.url) {
       setWhatsappError(
-        linkResult.error || "WhatsApp ordering is currently unavailable. Please proceed with standard checkout."
+        whatsappLinkResult?.error || "WhatsApp ordering is currently unavailable. Please proceed with standard checkout."
       );
       return;
     }
 
-    window.open(linkResult.url, "_blank", "noopener,noreferrer");
+    window.open(whatsappLinkResult.url, "_blank", "noopener,noreferrer");
   };
 
   if (isCartLoading && !cart) {
@@ -440,14 +446,26 @@ export default function DedicatedCartPage() {
 
           {/* Shop on WhatsApp Option */}
           <div className="space-y-1.5">
-            <button
-              type="button"
-              onClick={handleOrderOnWhatsApp}
-              className="w-full py-3.5 px-4 bg-[#FAF7F0] hover:bg-[#173D2C] text-[#173D2C] hover:text-[#FAF7F0] font-bold text-xs uppercase tracking-wider rounded-xl border-2 border-[#173D2C] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
-            >
-              <WhatsAppIcon className="w-4 h-4 text-[#1E7E34] shrink-0" />
-              <span>Shop on WhatsApp</span>
-            </button>
+            {whatsappLinkResult?.isConfigured && whatsappLinkResult.url ? (
+              <a
+                href={whatsappLinkResult.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3.5 px-4 bg-[#FAF7F0] hover:bg-[#173D2C] text-[#173D2C] hover:text-[#FAF7F0] font-bold text-xs uppercase tracking-wider rounded-xl border-2 border-[#173D2C] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+              >
+                <WhatsAppIcon className="w-4 h-4 text-[#1E7E34] shrink-0" />
+                <span>Shop on WhatsApp</span>
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={handleOrderOnWhatsApp}
+                className="w-full py-3.5 px-4 bg-[#FAF7F0] hover:bg-[#173D2C] text-[#173D2C] hover:text-[#FAF7F0] font-bold text-xs uppercase tracking-wider rounded-xl border-2 border-[#173D2C] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+              >
+                <WhatsAppIcon className="w-4 h-4 text-[#1E7E34] shrink-0" />
+                <span>Shop on WhatsApp</span>
+              </button>
+            )}
             <p className="text-[11px] text-[#5F6D65] text-center leading-relaxed">
               Your cart items will be pre-filled in WhatsApp and confirmed by the Fruits &amp; Nuts team.
             </p>

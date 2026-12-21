@@ -162,7 +162,7 @@ export function Header() {
                     alt="Fruits & Nuts Official Logo"
                     className="h-7 sm:h-9 w-auto object-contain rounded-md bg-white px-1 py-0.5 border border-[#B89453]/60 shadow-xs group-hover:border-[#B89453] group-hover:scale-105 transition-all shrink-0"
                   />
-                  <span className="font-serif text-base sm:text-xl font-bold tracking-[0.06em] sm:tracking-[0.08em] text-[#173D2C] group-hover:text-[#987B3E] transition-colors leading-none whitespace-nowrap">
+                  <span className="font-serif text-[15px] sm:text-xl font-bold tracking-[0.04em] sm:tracking-[0.08em] text-[#173D2C] group-hover:text-[#987B3E] transition-colors leading-none whitespace-nowrap">
                     FRUITS &amp; NUTS
                   </span>
                 </div>
@@ -233,13 +233,13 @@ export function Header() {
             </nav>
 
             {/* Right: Customer Utility Actions (Search, Account, Wishlist, Bag) */}
-            <div className="flex items-center gap-1 sm:gap-1.5 2xl:gap-2 shrink-0">
+            <div className="flex items-center gap-0.5 sm:gap-1.5 2xl:gap-2 shrink-0 pr-0.5 sm:pr-0">
               {/* Search Trigger Button with shortcut pill */}
               <button
                 type="button"
                 onClick={() => setIsSearchModalOpen(true)}
                 aria-label="Search gourmet harvests"
-                className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center gap-1.5 p-1.5 sm:px-2.5 2xl:px-3 sm:py-1.5 text-[#173D2C] hover:text-[#B89453] rounded-full hover:bg-[#FAF7F0] transition-colors cursor-pointer border border-transparent sm:border-[#E5DEC9] touch-manipulation"
+                className="min-w-[34px] min-h-[34px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center gap-1.5 p-1.5 sm:px-2.5 2xl:px-3 sm:py-1.5 text-[#173D2C] hover:text-[#B89453] rounded-full hover:bg-[#FAF7F0] transition-colors cursor-pointer border border-transparent sm:border-[#E5DEC9] touch-manipulation"
               >
                 <Search className="w-4 h-4" />
                 <span className="hidden sm:inline xl:hidden 2xl:inline text-xs text-[#5F6D65]">Search...</span>
@@ -252,7 +252,7 @@ export function Header() {
               <Link
                 href="/login"
                 aria-label="Customer Account"
-                className="min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] flex items-center justify-center p-1.5 sm:p-2 text-[#173D2C] hover:text-[#B89453] transition-colors rounded-full hover:bg-[#FAF7F0] cursor-pointer touch-manipulation"
+                className="min-w-[34px] min-h-[34px] sm:min-w-[44px] sm:min-h-[44px] flex items-center justify-center p-1.5 sm:p-2 text-[#173D2C] hover:text-[#B89453] transition-colors rounded-full hover:bg-[#FAF7F0] cursor-pointer touch-manipulation"
               >
                 <User className="w-5 h-5" />
               </Link>
@@ -276,7 +276,7 @@ export function Header() {
                 type="button"
                 onClick={toggleDrawer}
                 aria-label={`Open shopping cart with ${summary.itemCount} items`}
-                className="min-h-[36px] sm:min-h-[44px] flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3.5 py-1.5 bg-[#173D2C] text-[#FAF7F0] rounded-full hover:bg-[#102C21] border border-[#B89453]/40 transition-all shadow-xs group cursor-pointer ml-0.5 touch-manipulation"
+                className="min-h-[34px] sm:min-h-[44px] flex items-center gap-1 sm:gap-2 px-2 sm:px-3.5 py-1.5 bg-[#173D2C] text-[#FAF7F0] rounded-full hover:bg-[#102C21] border border-[#B89453]/40 transition-all shadow-xs group cursor-pointer sm:ml-0.5 touch-manipulation"
               >
                 <ShoppingBag className="w-4 h-4 text-[#D4B776]" />
                 <span className="text-xs font-bold text-[#D4B776]">{summary.itemCount}</span>

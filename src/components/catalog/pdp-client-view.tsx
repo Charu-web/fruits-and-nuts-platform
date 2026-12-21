@@ -90,7 +90,7 @@ interface ReviewItem {
 }
 
 export function PDPClientView({ product }: { product: PDPProductData }) {
-  const { addItem, isCartLoading } = useCart();
+  const { items: cartItems, addItem, isCartLoading } = useCart();
 
   // Selected Variant & Quantity
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
@@ -196,6 +196,24 @@ export function PDPClientView({ product }: { product: PDPProductData }) {
   const [whatsappError, setWhatsappError] = useState<string | null>(null);
 
   const selectedVariant = product.variants[selectedVariantIndex] || product.variants[0];
+
+  // Immediately reset "Added to Gourmet Bag" if the selected variant is removed from cart or variant changes
+  useEffect(() => {
+    if (!addSuccessMessage) return;
+    if (!selectedVariant) {
+      setAddSuccessMessage(false);
+      return;
+    }
+    const isVariantInCart = cartItems.some(
+      (item) =>
+        item.variantId === selectedVariant.id ||
+        (selectedVariant.sku && item.sku === selectedVariant.sku) ||
+        (item.productSlug === product.slug && item.weightGrams === selectedVariant.weightGrams)
+    );
+    if (!isVariantInCart) {
+      setAddSuccessMessage(false);
+    }
+  }, [cartItems, selectedVariant, product.slug, addSuccessMessage]);
   const fallbackImgUrl = getProductImageUrl(product.slug) || "";
   const images =
     product.images.length > 0 && product.images.some((img) => Boolean(img.imageUrl))

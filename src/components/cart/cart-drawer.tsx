@@ -44,15 +44,12 @@ export function CartDrawer() {
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
   const [whatsappError, setWhatsappError] = useState<string | null>(null);
 
-  const handleOrderOnWhatsApp = () => {
-    if (items.length === 0) return;
-    setWhatsappError(null);
-
+  const whatsappLinkResult = React.useMemo(() => {
+    if (items.length === 0) return null;
     const origin =
       typeof window !== "undefined" && window.location?.origin
         ? window.location.origin
         : undefined;
-
     const message = buildCartWhatsAppMessage({
       items: items.map((item) => ({
         productName: item.productName || item.variant?.product?.name || "Gourmet Dry Fruit",
@@ -72,16 +69,21 @@ export function CartDrawer() {
       estimatedTotal: summary.finalPayable,
       appBaseUrl: origin,
     });
+    return createWhatsAppOrderLink(message);
+  }, [items, summary]);
 
-    const linkResult = createWhatsAppOrderLink(message);
-    if (!linkResult.isConfigured || !linkResult.url) {
+  const handleOrderOnWhatsApp = () => {
+    if (items.length === 0) return;
+    setWhatsappError(null);
+
+    if (!whatsappLinkResult?.isConfigured || !whatsappLinkResult.url) {
       setWhatsappError(
-        linkResult.error || "WhatsApp ordering is currently unavailable."
+        whatsappLinkResult?.error || "WhatsApp ordering is currently unavailable."
       );
       return;
     }
 
-    window.open(linkResult.url, "_blank", "noopener,noreferrer");
+    window.open(whatsappLinkResult.url, "_blank", "noopener,noreferrer");
   };
 
   React.useEffect(() => {
@@ -114,8 +116,10 @@ export function CartDrawer() {
     }
   };
 
-  const freeShippingProgress = Math.min(100, (summary.subtotal / 999) * 100);
-  const amountToFreeShipping = Math.max(0, 999 - summary.subtotal);
+  const freeShippingProgress =
+    items.length === 0 ? 0 : Math.min(100, (summary.subtotal / 999) * 100);
+  const amountToFreeShipping =
+    items.length === 0 ? 999 : Math.max(0, 999 - summary.subtotal);
 
   return (
     <div
@@ -166,7 +170,9 @@ export function CartDrawer() {
             </div>
             <div className="w-full h-2 bg-[#FAF7F0] rounded-full overflow-hidden border border-[#E5DEC9]">
               <div
-                className="h-full bg-[#173D2C] transition-all duration-500 rounded-full"
+                className={`h-full bg-[#173D2C] rounded-full ${
+                  freeShippingProgress === 0 ? "transition-none" : "transition-all duration-500"
+                }`}
                 style={{ width: `${freeShippingProgress}%` }}
               />
             </div>
@@ -434,14 +440,26 @@ export function CartDrawer() {
                   </Link>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleOrderOnWhatsApp}
-                  className="w-full py-2.5 px-4 bg-[#FAF7F0] hover:bg-[#173D2C] text-[#173D2C] hover:text-[#FAF7F0] font-bold text-xs uppercase tracking-wider rounded-xl border border-[#173D2C] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <WhatsAppIcon className="w-3.5 h-3.5 text-[#1E7E34] shrink-0" />
-                  <span>Shop on WhatsApp</span>
-                </button>
+                {whatsappLinkResult?.isConfigured && whatsappLinkResult.url ? (
+                  <a
+                    href={whatsappLinkResult.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-2.5 px-4 bg-[#FAF7F0] hover:bg-[#173D2C] text-[#173D2C] hover:text-[#FAF7F0] font-bold text-xs uppercase tracking-wider rounded-xl border border-[#173D2C] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <WhatsAppIcon className="w-3.5 h-3.5 text-[#1E7E34] shrink-0" />
+                    <span>Shop on WhatsApp</span>
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleOrderOnWhatsApp}
+                    className="w-full py-2.5 px-4 bg-[#FAF7F0] hover:bg-[#173D2C] text-[#173D2C] hover:text-[#FAF7F0] font-bold text-xs uppercase tracking-wider rounded-xl border border-[#173D2C] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <WhatsAppIcon className="w-3.5 h-3.5 text-[#1E7E34] shrink-0" />
+                    <span>Shop on WhatsApp</span>
+                  </button>
+                )}
                 <p className="text-[10px] text-[#5F6D65] text-center">
                   Order will be confirmed by the Fruits &amp; Nuts team on WhatsApp.
                 </p>
