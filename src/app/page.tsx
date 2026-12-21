@@ -115,7 +115,7 @@ const HOMEPAGE_CATEGORIES = [
     name: "Nutrient Seeds",
     slug: "seeds",
     href: "/category/seeds",
-    image: null,
+    image: "/images/products/chia-seeds.jpg",
     description: "Raw Chia, Roasted Flax, Himalayan Pumpkin",
     tag: "Purity Grade",
   },
@@ -140,7 +140,7 @@ const HOMEPAGE_CATEGORIES = [
     name: "Royal Gift Packs",
     slug: "gifting",
     href: "/gifting",
-    image: null,
+    image: "/images/products/bespoke-gift-box.jpg",
     description: "Handcrafted Wooden & Velvet Gift Boxes",
     tag: "Bespoke Gifting",
   },
@@ -460,7 +460,7 @@ export default function HomePage() {
             </div>
 
             {/* Collection Tab Switcher */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full min-w-0 w-full md:w-auto touch-pan-x scrollbar-none">
+            <div className="flex flex-wrap items-center gap-2 pb-1 max-w-full min-w-0 w-full md:w-auto md:justify-end">
               {[
                 { id: "bestsellers", label: "All Bestsellers" },
                 { id: "dry-fruits", label: "Royal Nuts" },

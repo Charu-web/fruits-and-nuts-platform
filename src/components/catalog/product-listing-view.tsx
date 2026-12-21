@@ -101,8 +101,11 @@ function ProductListingViewInner({
     fetchCategories();
   }, []);
 
+  const fetchIdRef = React.useRef(0);
+
   // Fetch Products based on current filters
   const fetchProducts = useCallback(async () => {
+    const requestId = ++fetchIdRef.current;
     try {
       if (products.length === 0) {
         setIsLoading(true);
@@ -126,6 +129,7 @@ function ProductListingViewInner({
 
       if (res && res.ok) {
         const json = await res.json();
+        if (requestId !== fetchIdRef.current) return;
         if (json.success) {
           const rawItems = Array.isArray(json.data) ? json.data : (json.data?.items || []);
           let items: ProductCardProps[] = rawItems.map((item: ProductCardProps) => {
@@ -204,12 +208,15 @@ function ProductListingViewInner({
       } else if (sortOption === "discount") {
         filtered.sort((a, b) => (b.priceRange?.discountPercentage ?? 0) - (a.priceRange?.discountPercentage ?? 0));
       }
+      if (requestId !== fetchIdRef.current) return;
       setProducts(filtered);
       setTotalCount(filtered.length);
     } catch (err) {
       console.error("Error fetching product catalogue", err);
     } finally {
-      setIsLoading(false);
+      if (requestId === fetchIdRef.current) {
+        setIsLoading(false);
+      }
     }
   }, [selectedCategory, selectedNeed, searchQuery, minPrice, maxPrice, inStockOnly, isByobEligible, sortOption, currentPage]);
 
@@ -543,7 +550,7 @@ function ProductListingViewInner({
         </aside>
 
         {/* MAIN PRODUCT GRID & CONTROLS */}
-        <main className="lg:col-span-3 space-y-5">
+        <section aria-label="Product catalogue results" className="lg:col-span-3 space-y-5">
           {/* Top Bar: Sort, Count, WhatsApp Shopping, Mobile Filter Trigger */}
           <div className="bg-white p-4 rounded-lg border border-[#E5DEC9] flex flex-wrap items-center justify-between gap-4 shadow-xs">
             <div className="flex items-center gap-3">
@@ -581,7 +588,10 @@ function ProductListingViewInner({
                 <select
                   id="sort"
                   value={sortOption}
-                  onChange={(e) => setSortOption(e.target.value)}
+                  onChange={(e) => {
+                    setSortOption(e.target.value);
+                    setCurrentPage(1);
+                  }}
                   className="text-xs px-3 py-2 bg-[#FAF7F0] border border-[#E5DEC9] rounded-lg focus:outline-none focus:border-[#173D2C] text-[#242824] font-medium cursor-pointer"
                 >
                   <option value="featured">Featured Reserve</option>
@@ -715,7 +725,7 @@ function ProductListingViewInner({
               </button>
             </nav>
           )}
-        </main>
+        </section>
       </div>
 
       {/* RECENTLY VIEWED HARVESTS CAROUSEL */}

@@ -789,13 +789,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   try {
     const product = await ProductService.getProductBySlug(slug);
     name = product.name;
-    description = product.metaDescription || product.description;
+    description = (product.metaDescription || product.description || "").trim();
     imageUrl = product.images?.[0]?.imageUrl || "";
   } catch {
     const fallback = getFallbackPDPProduct(slug);
     if (fallback) {
       name = fallback.name;
-      description = fallback.description;
+      description = (fallback.description || "").trim();
       imageUrl = fallback.images?.[0]?.imageUrl || "";
     }
   }
@@ -803,8 +803,16 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   if (!name) {
     return {
       title: "Product Detail",
+      description: "Explore handpicked gourmet dry fruits, royal dates, and artisanal harvests from M/S Fruits & Nuts.",
+      alternates: {
+        canonical: canonicalUrl,
+      },
     };
   }
+
+  const resolvedDescription =
+    description ||
+    `Shop ${name} online at M/S Fruits & Nuts. Handpicked grade-A gourmet harvests delivered fresh across India.`;
 
   const fullImageUrl = imageUrl?.startsWith("http")
     ? imageUrl
@@ -812,13 +820,13 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
   return {
     title: name,
-    description,
+    description: resolvedDescription,
     alternates: {
       canonical: canonicalUrl,
     },
     openGraph: {
       title: `${name} | M/S Fruits & Nuts`,
-      description,
+      description: resolvedDescription,
       url: canonicalUrl,
       siteName: "M/S Fruits & Nuts",
       locale: "en_IN",
@@ -837,7 +845,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     twitter: {
       card: "summary_large_image",
       title: `${name} | M/S Fruits & Nuts`,
-      description,
+      description: resolvedDescription,
       images: imageUrl ? [fullImageUrl] : undefined,
     },
   };

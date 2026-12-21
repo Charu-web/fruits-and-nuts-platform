@@ -379,7 +379,7 @@ export default function WishlistPage() {
                     {/* Content */}
                     <div className="p-4 space-y-2">
                       <div className="flex items-center justify-between text-[11px] text-stone-500 font-mono">
-                        <span>{item.weightGrams ? `${item.weightGrams}${item.unit || "g"}` : ""}</span>
+                        <span>{item.weightGrams ? `${item.weightGrams} ${item.unit || "g"}` : ""}</span>
                         <span className={inStock ? "text-emerald-700 font-bold" : "text-rose-600 font-bold"}>
                           {inStock ? "In Stock" : "Out of Stock"}
                         </span>
