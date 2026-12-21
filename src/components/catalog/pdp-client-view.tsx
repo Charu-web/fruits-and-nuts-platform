@@ -439,16 +439,19 @@ export function PDPClientView({ product }: { product: PDPProductData }) {
                   {selectedVariant.discountPercentage}% OFF
                 </span>
               )}
-              {selectedVariant?.stockStatus === "OUT_OF_STOCK" && (
+              {(selectedVariant?.stockStatus === "OUT_OF_STOCK" || selectedVariant?.isAvailable === false) ? (
                 <span className="bg-[#173D2C] text-[#FAF7F0] font-semibold text-xs px-3 py-1 rounded uppercase tracking-wider">
                   Out of Stock
                 </span>
-              )}
-              {selectedVariant?.stockStatus === "LOW_STOCK" && (
+              ) : selectedVariant?.stockStatus === "LOW_STOCK" ? (
                 <span className="bg-[#987B3E] text-white font-semibold text-xs px-3 py-1 rounded uppercase tracking-wider">
-                  Only few units left
+                  Low Stock — Only few units left
                 </span>
-              )}
+              ) : selectedVariant?.isAvailable ? (
+                <span className="bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-xs px-3 py-1 rounded uppercase tracking-wider">
+                  In Stock
+                </span>
+              ) : null}
             </div>
           </div>
 

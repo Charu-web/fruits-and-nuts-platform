@@ -289,6 +289,10 @@ export default function CheckoutPage() {
                 <input
                   type="tel"
                   required
+                  inputMode="numeric"
+                  pattern="[0-9]{10}"
+                  maxLength={10}
+                  title="Enter a valid 10-digit mobile number"
                   name="phone"
                   value={form.phone}
                   onChange={handleInputChange}
@@ -393,7 +397,10 @@ export default function CheckoutPage() {
                 <input
                   type="text"
                   required
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
                   maxLength={6}
+                  title="Enter a valid 6-digit PIN code"
                   name="postalCode"
                   value={form.postalCode}
                   onChange={(e) =>
@@ -496,7 +503,7 @@ export default function CheckoutPage() {
         {/* RIGHT 5 COLS: SUMMARY & PLACE ORDER BUTTON */}
         <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E5DEC9] p-6 shadow-xl sticky top-28 space-y-6">
           <h3 className="font-serif text-xl font-bold text-[#173D2C] border-b border-[#E5DEC9] pb-3">
-            Review Your Order ({items.length} Items)
+            Review Your Order ({items.length} {items.length === 1 ? "Item" : "Items"})
           </h3>
 
           <div className="space-y-3 max-h-60 overflow-y-auto pr-1 divide-y divide-[#E5DEC9]/80">
