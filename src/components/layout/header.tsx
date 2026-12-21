@@ -18,6 +18,11 @@ import {
 import { useCart } from "../cart/cart-context";
 import { MegaMenu } from "./mega-menu";
 import { SearchModal } from "@/components/search/search-modal";
+import {
+  readGuestWishlistItems,
+  readGuestWishlistSlugs,
+  setWishlistAuthState,
+} from "@/lib/wishlist/guest-wishlist";
 
 const MAIN_NAV_ITEMS = [
   { label: "Home", href: "/" },
@@ -49,19 +54,17 @@ export function Header() {
         if (res && res.ok) {
           const json = await res.json();
           if (json.meta?.isGuest || json.data?.isGuest) {
-            const saved = localStorage.getItem("fn_wishlist");
-            if (saved) {
-              try {
-                const list: string[] = JSON.parse(saved);
-                setWishlistCount(Array.isArray(list) ? list.length : 0);
-              } catch {
-                setWishlistCount(0);
-              }
+            setWishlistAuthState(false);
+            const guestItems = readGuestWishlistItems();
+            if (guestItems.length > 0) {
+              setWishlistCount(guestItems.length);
             } else {
-              setWishlistCount(0);
+              const slugs = readGuestWishlistSlugs();
+              setWishlistCount(slugs.length);
             }
             return;
           }
+          setWishlistAuthState(true);
           const items = Array.isArray(json.data) ? json.data : (json.data?.items || []);
           setWishlistCount(items.length);
           try {
@@ -70,13 +73,9 @@ export function Header() {
           return;
         }
 
-        const saved = localStorage.getItem("fn_wishlist");
-        if (saved) {
-          const list: string[] = JSON.parse(saved);
-          setWishlistCount(list.length);
-        } else {
-          setWishlistCount(0);
-        }
+        setWishlistAuthState(false);
+        const guestItems = readGuestWishlistItems();
+        setWishlistCount(guestItems.length > 0 ? guestItems.length : readGuestWishlistSlugs().length);
       } catch {
         setWishlistCount(0);
       }
@@ -130,8 +129,8 @@ export function Header() {
     <>
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#E5DEC9] transition-all">
         {/* Main Header Bar */}
-        <div className="max-w-[1440px] 2xl:max-w-[1600px] w-full mx-auto px-2.5 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-20 gap-1.5 sm:gap-4 lg:gap-6">
+        <div className="max-w-[1440px] 2xl:max-w-[1600px] w-full mx-auto px-2.5 sm:px-5 lg:px-6">
+          <div className="flex items-center justify-between h-20 gap-1.5 sm:gap-3 lg:gap-4">
             {/* Left: Mobile Menu Trigger (Mobile only) */}
             <div className="flex items-center lg:hidden shrink-0">
               <button
@@ -176,11 +175,11 @@ export function Header() {
             {/* Center: Desktop Navigation Quick Highlights & Experience */}
             <nav
               aria-label="Experience Highlights"
-              className="hidden xl:flex items-center justify-center gap-2.5 2xl:gap-5 flex-1 px-2"
+              className="hidden xl:flex items-center justify-center gap-1.5 2xl:gap-4 flex-1 min-w-0 px-1"
             >
               <Link
                 href="/build-your-own-box"
-                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#173D2C] hover:text-[#987B3E] px-3 py-1.5 rounded-full bg-[#FAF7F0] border border-[#B89453]/40 hover:border-[#B89453] transition-all whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 2xl:gap-1.5 text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider text-[#173D2C] hover:text-[#987B3E] px-2.5 2xl:px-3 py-1.5 rounded-full bg-[#FAF7F0] border border-[#B89453]/40 hover:border-[#B89453] transition-all whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#B89453]" />
                 <span>Bespoke Box</span>
@@ -191,7 +190,7 @@ export function Header() {
 
               <Link
                 href="/gifting"
-                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#173D2C] hover:text-[#987B3E] px-3 py-1.5 rounded-full bg-[#FAF7F0] border border-[#B89453]/40 hover:border-[#B89453] transition-all whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 2xl:gap-1.5 text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider text-[#173D2C] hover:text-[#987B3E] px-2.5 2xl:px-3 py-1.5 rounded-full bg-[#FAF7F0] border border-[#B89453]/40 hover:border-[#B89453] transition-all whitespace-nowrap shrink-0"
               >
                 <Gift className="w-3.5 h-3.5 text-[#B89453]" />
                 <span>Gift Finder</span>
@@ -199,7 +198,7 @@ export function Header() {
 
               <Link
                 href="/taste-map"
-                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#173D2C] hover:text-[#B89453] transition-colors whitespace-nowrap shrink-0 px-2 py-1"
+                className="inline-flex items-center gap-1 2xl:gap-1.5 text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider text-[#173D2C] hover:text-[#B89453] transition-colors whitespace-nowrap shrink-0 px-1.5 2xl:px-2 py-1"
               >
                 <MapPin className="w-3.5 h-3.5 text-[#B89453]" />
                 <span>India Taste Map</span>
@@ -211,7 +210,7 @@ export function Header() {
                 onClick={() => setIsMegaMenuOpen(!isMegaMenuOpen)}
                 aria-expanded={isMegaMenuOpen}
                 aria-haspopup="true"
-                className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-[#173D2C] hover:text-[#B89453] transition-colors cursor-pointer py-1 px-2 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider text-[#173D2C] hover:text-[#B89453] transition-colors cursor-pointer py-1 px-1.5 2xl:px-2 whitespace-nowrap shrink-0"
               >
                 <span>Curated Reserve</span>
                 <ChevronDown
@@ -225,7 +224,7 @@ export function Header() {
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("open-sommelier"))}
-                className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#173D2C] hover:text-[#987B3E] px-3 py-1.5 rounded-full bg-[#FAF7F0] border border-[#B89453]/40 hover:border-[#B89453] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 2xl:gap-1.5 text-[11px] 2xl:text-xs font-bold uppercase tracking-wide 2xl:tracking-wider text-[#173D2C] hover:text-[#987B3E] px-2.5 2xl:px-3 py-1.5 rounded-full bg-[#FAF7F0] border border-[#B89453]/40 hover:border-[#B89453] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 title="Gourmet Concierge & Advisory"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#B89453]" />
@@ -234,17 +233,17 @@ export function Header() {
             </nav>
 
             {/* Right: Customer Utility Actions (Search, Account, Wishlist, Bag) */}
-            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 2xl:gap-2 shrink-0">
               {/* Search Trigger Button with shortcut pill */}
               <button
                 type="button"
                 onClick={() => setIsSearchModalOpen(true)}
                 aria-label="Search gourmet harvests"
-                className="min-w-[36px] min-h-[36px] sm:min-w-[44px] sm:min-h-[44px] flex items-center justify-center gap-1.5 sm:gap-2 p-1.5 sm:px-3 sm:py-1.5 text-[#173D2C] hover:text-[#B89453] rounded-full hover:bg-[#FAF7F0] transition-colors cursor-pointer border border-transparent sm:border-[#E5DEC9] touch-manipulation"
+                className="min-w-[36px] min-h-[36px] sm:min-w-[40px] sm:min-h-[40px] flex items-center justify-center gap-1.5 p-1.5 sm:px-2.5 2xl:px-3 sm:py-1.5 text-[#173D2C] hover:text-[#B89453] rounded-full hover:bg-[#FAF7F0] transition-colors cursor-pointer border border-transparent sm:border-[#E5DEC9] touch-manipulation"
               >
-                <Search className="w-4 h-4 sm:w-4 sm:h-4" />
-                <span className="hidden sm:inline text-xs text-[#5F6D65]">Search...</span>
-                <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[9px] font-mono text-[#5F6D65] bg-[#FAF7F0] border border-[#E5DEC9] rounded">
+                <Search className="w-4 h-4" />
+                <span className="hidden sm:inline xl:hidden 2xl:inline text-xs text-[#5F6D65]">Search...</span>
+                <kbd className="hidden lg:inline-flex xl:hidden 2xl:inline-flex items-center px-1.5 py-0.5 text-[9px] font-mono text-[#5F6D65] bg-[#FAF7F0] border border-[#E5DEC9] rounded">
                   ⌘K
                 </kbd>
               </button>

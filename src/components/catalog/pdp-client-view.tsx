@@ -31,6 +31,12 @@ import { Breadcrumbs } from "@/components/ui/breadcrumb";
 import { WhatsAppIcon } from "@/components/ui/whatsapp-icon";
 import { FrequentlyBoughtTogether } from "./frequently-bought-together";
 import { RecentlyViewedProducts } from "./recently-viewed";
+import {
+  addGuestWishlistItem,
+  getWishlistAuthState,
+  isItemInGuestWishlist,
+  removeGuestWishlistItem,
+} from "@/lib/wishlist/guest-wishlist";
 
 export interface PDPVariant {
   id: string;
@@ -117,49 +123,69 @@ export function PDPClientView({ product }: { product: PDPProductData }) {
   const [isWishlisted, setIsWishlisted] = useState(false);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("fn_wishlist");
-      if (saved) {
-        const list: string[] = JSON.parse(saved);
-        if (list.includes(product.id) || list.includes(product.slug)) {
-          setIsWishlisted(true);
-        }
-      }
-    } catch {}
-  }, [product.id, product.slug]);
+    setIsWishlisted(
+      isItemInGuestWishlist({
+        id: product.id,
+        slug: product.slug,
+        variantId: product.variants?.[0]?.id,
+      })
+    );
+  }, [product.id, product.slug, product.variants]);
 
   const handleToggleWishlist = async () => {
     const targetVariantId = selectedVariant?.id || product.id;
     const willBeWishlisted = !isWishlisted;
+
+    let savedLocally = false;
+    if (!willBeWishlisted) {
+      savedLocally = removeGuestWishlistItem({
+        id: product.id,
+        slug: product.slug,
+        variantId: targetVariantId,
+      });
+    } else {
+      savedLocally = addGuestWishlistItem({
+        id: product.id,
+        variantId: targetVariantId,
+        productId: product.id,
+        name: product.name,
+        slug: product.slug,
+        sku: selectedVariant?.sku || product.skuBase,
+        weightGrams: selectedVariant?.weightGrams ?? 250,
+        unit: selectedVariant?.unit || "GRAMS",
+        packageType: selectedVariant?.packageType || "STAND_UP_POUCH",
+        primaryImageUrl: currentImage?.imageUrl || fallbackImgUrl || null,
+        mrp: selectedVariant?.mrp ?? 0,
+        sellingPrice: selectedVariant?.sellingPrice ?? 0,
+        discountPercentage: selectedVariant?.discountPercentage ?? 0,
+        stockAvailable: selectedVariant?.isAvailable === false ? 0 : 50,
+        stockStatus: selectedVariant?.stockStatus || "IN_STOCK",
+        isAvailable: selectedVariant?.isAvailable !== false,
+      });
+    }
+
+    if (!savedLocally) return;
+
     setIsWishlisted(willBeWishlisted);
+    window.dispatchEvent(new CustomEvent("wishlist-updated"));
 
-    try {
-      const saved = localStorage.getItem("fn_wishlist");
-      let list: string[] = saved ? JSON.parse(saved) : [];
-      if (!willBeWishlisted) {
-        list = list.filter((item) => item !== product.id && item !== product.slug && item !== targetVariantId);
-      } else {
-        if (!list.includes(product.slug)) list.push(product.slug);
+    if (getWishlistAuthState() === true) {
+      try {
+        if (willBeWishlisted) {
+          await fetch("/api/v1/wishlist/items", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ variantId: targetVariantId, slug: product.slug, productId: product.id }),
+          });
+        } else {
+          await fetch(`/api/v1/wishlist/items/${targetVariantId}`, {
+            method: "DELETE",
+          });
+        }
+        window.dispatchEvent(new CustomEvent("wishlist-updated"));
+      } catch (err) {
+        console.warn("[PDPClientView] Wishlist sync note:", err);
       }
-      localStorage.setItem("fn_wishlist", JSON.stringify(list));
-      window.dispatchEvent(new CustomEvent("wishlist-updated"));
-    } catch {}
-
-    try {
-      if (willBeWishlisted) {
-        await fetch("/api/v1/wishlist/items", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ variantId: targetVariantId, slug: product.slug, productId: product.id }),
-        });
-      } else {
-        await fetch(`/api/v1/wishlist/items/${targetVariantId}`, {
-          method: "DELETE",
-        });
-      }
-      window.dispatchEvent(new CustomEvent("wishlist-updated"));
-    } catch (err) {
-      console.warn("[PDPClientView] Wishlist sync note:", err);
     }
   };
 

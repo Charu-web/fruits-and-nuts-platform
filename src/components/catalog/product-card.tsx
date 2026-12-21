@@ -12,6 +12,12 @@ import {
   buildSingleProductWhatsAppMessage,
   createWhatsAppOrderLink,
 } from "@/lib/whatsapp-shopping";
+import {
+  addGuestWishlistItem,
+  getWishlistAuthState,
+  isItemInGuestWishlist,
+  removeGuestWishlistItem,
+} from "@/lib/wishlist/guest-wishlist";
 
 export interface ProductCardVariant {
   id: string;
@@ -63,57 +69,64 @@ export function ProductCard({
 
   // Read saved wishlist from localStorage
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("fn_wishlist");
-      if (saved) {
-        const list: string[] = JSON.parse(saved);
-        if (list.includes(id) || list.includes(slug)) {
-          setIsWishlisted(true);
-        }
-      }
-    } catch {
-      // Ignore localStorage read errors in SSR/private browsing
-    }
-  }, [id, slug]);
+    setIsWishlisted(isItemInGuestWishlist({ id, slug, variantId: variants[0]?.id }));
+  }, [id, slug, variants]);
 
   const toggleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const targetVariantId = variants[selectedVariantIndex]?.id || id;
+    const activeVariant = variants[selectedVariantIndex] || variants[0];
+    const targetVariantId = activeVariant?.id || id;
     const willBeWishlisted = !isWishlisted;
 
-    // 1. Optimistic UI update
+    // 1. Persist guest wishlist snapshot (supports DB-backed and static catalog products)
+    let savedLocally = false;
+    if (!willBeWishlisted) {
+      savedLocally = removeGuestWishlistItem({ id, slug, variantId: targetVariantId });
+    } else {
+      savedLocally = addGuestWishlistItem({
+        id,
+        variantId: targetVariantId,
+        productId: id,
+        name,
+        slug,
+        sku: activeVariant?.sku || slug,
+        weightGrams: activeVariant?.weightGrams ?? 250,
+        unit: activeVariant?.unit || "GRAMS",
+        packageType: activeVariant?.packageType || "STAND_UP_POUCH",
+        primaryImageUrl: primaryImage?.imageUrl || getProductImageUrl(slug) || null,
+        mrp: currentMrp,
+        sellingPrice: currentPrice,
+        discountPercentage: discountPercent,
+        stockAvailable: isOutOfStock ? 0 : 50,
+        stockStatus,
+        isAvailable: !isOutOfStock,
+      });
+    }
+
+    if (!savedLocally) return;
+
     setIsWishlisted(willBeWishlisted);
+    window.dispatchEvent(new CustomEvent("wishlist-updated"));
 
-    // 2. Synchronize localStorage
-    try {
-      const saved = localStorage.getItem("fn_wishlist");
-      let list: string[] = saved ? JSON.parse(saved) : [];
-      if (!willBeWishlisted) {
-        list = list.filter((item) => item !== id && item !== slug && item !== targetVariantId);
-      } else {
-        if (!list.includes(slug)) list.push(slug);
+    // 2. Synchronize with backend database ONLY when authenticated (avoids 401 noise for guests)
+    if (getWishlistAuthState() === true) {
+      try {
+        if (willBeWishlisted) {
+          await fetch("/api/v1/wishlist/items", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ variantId: targetVariantId, slug, productId: id }),
+          });
+        } else {
+          await fetch(`/api/v1/wishlist/items/${targetVariantId}`, {
+            method: "DELETE",
+          });
+        }
+        window.dispatchEvent(new CustomEvent("wishlist-updated"));
+      } catch (err) {
+        console.warn("[ProductCard] Wishlist backend sync note:", err);
       }
-      localStorage.setItem("fn_wishlist", JSON.stringify(list));
-      window.dispatchEvent(new CustomEvent("wishlist-updated"));
-    } catch {}
-
-    // 3. Synchronize with backend database if authenticated
-    try {
-      if (willBeWishlisted) {
-        await fetch("/api/v1/wishlist/items", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ variantId: targetVariantId, slug, productId: id }),
-        });
-      } else {
-        await fetch(`/api/v1/wishlist/items/${targetVariantId}`, {
-          method: "DELETE",
-        });
-      }
-      window.dispatchEvent(new CustomEvent("wishlist-updated"));
-    } catch (err) {
-      console.warn("[ProductCard] Wishlist backend sync note (unauthenticated/offline):", err);
     }
   };
 

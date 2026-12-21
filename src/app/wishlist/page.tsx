@@ -18,6 +18,13 @@ import { Badge } from "@/components/ui/badge";
 import { formatPrice } from "@/lib/utils";
 import { useCart } from "@/components/cart/cart-context";
 import { STOREFRONT_PRODUCTS } from "@/lib/catalog/storefront-catalog";
+import {
+  readGuestWishlistItems,
+  readGuestWishlistSlugs,
+  removeGuestWishlistItem,
+  setWishlistAuthState,
+  writeGuestWishlistItems,
+} from "@/lib/wishlist/guest-wishlist";
 
 interface WishlistProduct {
   id: string;
@@ -61,6 +68,7 @@ export default function WishlistPage() {
         const json = await res.json();
         if (!json.meta?.isGuest && !json.data?.isGuest) {
           setIsAuthenticated(true);
+          setWishlistAuthState(true);
           const serverItems: WishlistProduct[] = Array.isArray(json.data) ? json.data : (json.data?.items || []);
 
           // Migrate any unauthenticated local items to server
@@ -106,21 +114,26 @@ export default function WishlistPage() {
         }
       }
 
-      // 2. Unauthenticated / Guest fallback mode
+      // 2. Unauthenticated / Guest fallback mode (supports both DB-backed snapshots and static catalog)
       setIsAuthenticated(false);
+      setWishlistAuthState(false);
       try {
-        const localSaved = localStorage.getItem("fn_wishlist");
-        if (localSaved) {
-          const localList: string[] = JSON.parse(localSaved);
-          if (Array.isArray(localList) && localList.length > 0) {
-            const matched = STOREFRONT_PRODUCTS.filter(
-              (p) => localList.includes(p.slug) || localList.includes(p.id)
-            ).map((p) => {
+        const storedItems = readGuestWishlistItems();
+        const localSlugs = readGuestWishlistSlugs();
+        const mergedBySlug = new Map<string, WishlistProduct>();
+
+        for (const item of storedItems) {
+          mergedBySlug.set(item.slug || item.id, item);
+        }
+
+        if (localSlugs.length > 0) {
+          for (const p of STOREFRONT_PRODUCTS) {
+            if ((localSlugs.includes(p.slug) || localSlugs.includes(p.id)) && !mergedBySlug.has(p.slug)) {
               const variant = p.variants?.[0];
               const currentPrice = variant ? variant.sellingPrice : (p.priceRange?.minSellingPrice ?? 0);
               const currentMrp = variant ? variant.mrp : (p.priceRange?.minMrp ?? currentPrice);
               const discountPercentage = currentMrp > currentPrice ? Math.round(((currentMrp - currentPrice) / currentMrp) * 100) : 0;
-              return {
+              mergedBySlug.set(p.slug, {
                 id: p.id,
                 variantId: variant?.id || p.id,
                 productId: p.id,
@@ -128,7 +141,7 @@ export default function WishlistPage() {
                 slug: p.slug,
                 sku: variant?.sku || p.slug,
                 weightGrams: variant?.weightGrams || 500,
-                unit: variant?.unit || "g",
+                unit: variant?.unit || "GRAMS",
                 packageType: variant?.packageType || "Pouch",
                 primaryImageUrl: p.primaryImage?.imageUrl || "/images/products/royal-afghan-figs.jpg",
                 mrp: currentMrp,
@@ -137,13 +150,14 @@ export default function WishlistPage() {
                 stockAvailable: 50,
                 stockStatus: p.stockStatus || "IN_STOCK",
                 isAvailable: p.stockStatus !== "OUT_OF_STOCK",
-              };
-            });
-            setItems(matched);
-            return;
+              });
+            }
           }
         }
-        setItems([]);
+
+        const resolvedGuestItems = Array.from(mergedBySlug.values());
+        writeGuestWishlistItems(resolvedGuestItems);
+        setItems(resolvedGuestItems);
       } catch {
         setItems([]);
       }
@@ -172,14 +186,7 @@ export default function WishlistPage() {
       const updated = items.filter((i) => i.id !== item.id && i.variantId !== item.variantId);
       setItems(updated);
 
-      try {
-        const saved = localStorage.getItem("fn_wishlist");
-        if (saved) {
-          let list: string[] = JSON.parse(saved);
-          list = list.filter((s) => s !== item.slug && s !== item.id && s !== item.variantId);
-          localStorage.setItem("fn_wishlist", JSON.stringify(list));
-        }
-      } catch {}
+      removeGuestWishlistItem({ id: item.id, slug: item.slug, variantId: item.variantId });
 
       if (isAuthenticated) {
         await fetch(`/api/v1/wishlist/items/${item.variantId || item.id}`, {
