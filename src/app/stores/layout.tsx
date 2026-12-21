@@ -5,13 +5,13 @@ export const metadata: Metadata = {
   description:
     "Visit M/S Fruits & Nuts flagship boutiques and experience live gourmet tasting bars, single-origin samplers, and custom gifting lounges.",
   alternates: {
-    canonical: "https://www.fruitsandnuts.co.in/stores",
+    canonical: "https://fruitsandnuts.co.in/stores",
   },
   openGraph: {
     title: "Boutique Locator & Tasting Rooms | M/S Fruits & Nuts",
     description:
       "Visit M/S Fruits & Nuts flagship boutiques and experience live gourmet tasting bars, single-origin samplers, and custom gifting lounges.",
-    url: "https://www.fruitsandnuts.co.in/stores",
+    url: "https://fruitsandnuts.co.in/stores",
     siteName: "M/S Fruits & Nuts",
     locale: "en_IN",
     type: "website",
@@ -28,7 +28,7 @@ const storeJsonLd = {
   "@context": "https://schema.org",
   "@type": "Store",
   name: "M/S Fruits & Nuts Flagship Boutique — Sapphire 90 Mall",
-  image: "https://www.fruitsandnuts.co.in/images/brand/boutique-sapphire90.jpg",
+  image: "https://fruitsandnuts.co.in/images/brand/boutique-sapphire90.jpg",
   telephone: "+91-8368301495",
   email: "customersupport@fruitsandnuts.co.in",
   address: {

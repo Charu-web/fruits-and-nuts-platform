@@ -3,7 +3,7 @@ import db from "@/lib/db";
 import { STOREFRONT_PRODUCTS, STOREFRONT_CATEGORIES } from "@/lib/catalog/storefront-catalog";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = "https://www.fruitsandnuts.co.in";
+  const baseUrl = "https://fruitsandnuts.co.in";
   const now = new Date();
 
   // 1. Static Core Storefront Routes

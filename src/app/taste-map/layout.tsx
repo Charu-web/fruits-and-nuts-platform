@@ -5,13 +5,13 @@ export const metadata: Metadata = {
   description:
     "Explore the geographic heritage of India's finest harvests: Kashmiri valleys, Goan coasts, and Himalayan orchards.",
   alternates: {
-    canonical: "https://www.fruitsandnuts.co.in/taste-map",
+    canonical: "https://fruitsandnuts.co.in/taste-map",
   },
   openGraph: {
     title: "The India Taste Map — Terroirs & Single-Estate Origins | M/S Fruits & Nuts",
     description:
       "Explore the geographic heritage of India's finest harvests: Kashmiri valleys, Goan coasts, and Himalayan orchards.",
-    url: "https://www.fruitsandnuts.co.in/taste-map",
+    url: "https://fruitsandnuts.co.in/taste-map",
     siteName: "M/S Fruits & Nuts",
     locale: "en_IN",
     type: "website",

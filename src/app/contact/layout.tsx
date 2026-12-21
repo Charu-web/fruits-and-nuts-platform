@@ -5,13 +5,13 @@ export const metadata: Metadata = {
   description:
     "Connect with our royal gourmet concierges for corporate orders, bespoke hampers, or customer care across our boutiques.",
   alternates: {
-    canonical: "https://www.fruitsandnuts.co.in/contact",
+    canonical: "https://fruitsandnuts.co.in/contact",
   },
   openGraph: {
     title: "Contact Concierge & Boutiques | M/S Fruits & Nuts",
     description:
       "Connect with our royal gourmet concierges for corporate orders, bespoke hampers, or customer care across our boutiques.",
-    url: "https://www.fruitsandnuts.co.in/contact",
+    url: "https://fruitsandnuts.co.in/contact",
     siteName: "M/S Fruits & Nuts",
     locale: "en_IN",
     type: "website",

@@ -5,13 +5,13 @@ export const metadata: Metadata = {
   description:
     "Learn about our single-origin grading, nitrogen vacuum sealing, cold-chain fulfillment, and gifting services.",
   alternates: {
-    canonical: "https://www.fruitsandnuts.co.in/faq",
+    canonical: "https://fruitsandnuts.co.in/faq",
   },
   openGraph: {
     title: "Frequently Asked Questions & Heritage FAQ | M/S Fruits & Nuts",
     description:
       "Learn about our single-origin grading, nitrogen vacuum sealing, cold-chain fulfillment, and gifting services.",
-    url: "https://www.fruitsandnuts.co.in/faq",
+    url: "https://fruitsandnuts.co.in/faq",
     siteName: "M/S Fruits & Nuts",
     locale: "en_IN",
     type: "website",

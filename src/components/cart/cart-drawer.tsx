@@ -119,20 +119,20 @@ export function CartDrawer() {
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-hidden animate-fade-in"
+      className="fixed inset-0 z-[70] overflow-hidden animate-fade-in"
       aria-labelledby="slide-over-title"
       role="dialog"
       aria-modal="true"
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-[#173D2C]/60 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 z-0 bg-[#173D2C]/65 backdrop-blur-xs transition-opacity"
         onClick={closeDrawer}
         aria-hidden="true"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-[#FAF7F0] shadow-2xl flex flex-col border-l border-[#E5DEC9]">
+      <div className="fixed inset-y-0 right-0 z-10 max-w-full flex pl-10">
+        <div className="relative w-screen max-w-md bg-[#FAF7F0] shadow-2xl flex flex-col border-l border-[#E5DEC9]">
           {/* Header */}
           <div className="p-5 bg-[#173D2C] text-[#FAF7F0] flex items-center justify-between border-b border-[#B89453]/30">
             <div className="flex items-center gap-2.5">
@@ -247,7 +247,7 @@ export function CartDrawer() {
                         </button>
                       </div>
                       <p className="text-[11px] text-[#5F6D65] mt-0.5">
-                        {item.weightGrams >= 1000 ? `${item.weightGrams / 1000}kg` : `${item.weightGrams}g`} • {item.packageType.replace("_", " ")}
+                        {item.weightGrams >= 1000 ? `${item.weightGrams / 1000}kg` : `${item.weightGrams}g`} • {item.packageType.replace(/_/g, " ")}
                       </p>
                     </div>
 

@@ -2,7 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Food Safety & Quality Compliance | M/S Fruits & Nuts",
+  title: "Food Safety & Quality Compliance ",
   description: "FSSAI compliance standards and laboratory safety protocols.",
 };
 

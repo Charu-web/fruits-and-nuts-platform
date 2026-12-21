@@ -780,7 +780,7 @@ function getFallbackPDPProduct(slug: string): PDPProductData | null {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const canonicalUrl = `https://www.fruitsandnuts.co.in/product/${slug}`;
+  const canonicalUrl = `https://fruitsandnuts.co.in/product/${slug}`;
 
   let name = "";
   let description = "";
@@ -802,16 +802,16 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
   if (!name) {
     return {
-      title: "Product Detail | M/S Fruits & Nuts",
+      title: "Product Detail",
     };
   }
 
   const fullImageUrl = imageUrl?.startsWith("http")
     ? imageUrl
-    : `https://www.fruitsandnuts.co.in${imageUrl}`;
+    : `https://fruitsandnuts.co.in${imageUrl}`;
 
   return {
-    title: `${name} | M/S Fruits & Nuts`,
+    title: name,
     description,
     alternates: {
       canonical: canonicalUrl,
@@ -861,12 +861,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const canonicalUrl = `https://www.fruitsandnuts.co.in/product/${slug}`;
+  const canonicalUrl = `https://fruitsandnuts.co.in/product/${slug}`;
   const images =
     productData.images?.map((img) =>
       img.imageUrl.startsWith("http")
         ? img.imageUrl
-        : `https://www.fruitsandnuts.co.in${img.imageUrl}`
+        : `https://fruitsandnuts.co.in${img.imageUrl}`
     ) || [];
 
   const minPrice =
@@ -918,19 +918,19 @@ export default async function ProductPage({ params }: ProductPageProps) {
         "@type": "ListItem",
         position: 1,
         name: "Home",
-        item: "https://www.fruitsandnuts.co.in",
+        item: "https://fruitsandnuts.co.in",
       },
       {
         "@type": "ListItem",
         position: 2,
         name: "Catalogue",
-        item: "https://www.fruitsandnuts.co.in/shop",
+        item: "https://fruitsandnuts.co.in/shop",
       },
       {
         "@type": "ListItem",
         position: 3,
         name: productData.category?.name || "Dry Fruits",
-        item: `https://www.fruitsandnuts.co.in/category/${productData.category?.slug || "dry-fruits"}`,
+        item: `https://fruitsandnuts.co.in/category/${productData.category?.slug || "dry-fruits"}`,
       },
       {
         "@type": "ListItem",

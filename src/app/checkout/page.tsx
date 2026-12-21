@@ -36,7 +36,7 @@ interface AddressForm {
 }
 
 export default function CheckoutPage() {
-  const { cart, isCartLoading, refreshCart, updateQuantity, removeItem } = useCart();
+  const { cart, isCartLoading, isCartHydrated, refreshCart, updateQuantity, removeItem } = useCart();
 
   const [form, setForm] = useState<AddressForm>({
     recipientName: "",
@@ -182,7 +182,7 @@ export default function CheckoutPage() {
 
   const items = cart?.items || [];
 
-  if (isCartLoading && !cart) {
+  if (!isCartHydrated || (isCartLoading && items.length === 0)) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-20 text-center">
         <div className="w-10 h-10 border-4 border-[#173D2C] border-t-transparent rounded-full animate-spin mx-auto mb-4" />

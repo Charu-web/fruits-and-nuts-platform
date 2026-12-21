@@ -251,6 +251,7 @@ export default function DedicatedCartPage() {
                     <button
                       type="button"
                       onClick={() => updateItemQuantity(item.id, item.quantity - 1)}
+                      aria-label={`Decrease quantity of ${item.variant.product?.name || item.productName || "item"}`}
                       className="w-8 h-8 flex items-center justify-center text-[#173D2C] hover:bg-white rounded-l-lg font-bold text-sm cursor-pointer"
                     >
                       <Minus className="w-3.5 h-3.5" />
@@ -261,6 +262,7 @@ export default function DedicatedCartPage() {
                     <button
                       type="button"
                       onClick={() => updateItemQuantity(item.id, item.quantity + 1)}
+                      aria-label={`Increase quantity of ${item.variant.product?.name || item.productName || "item"}`}
                       className="w-8 h-8 flex items-center justify-center text-[#173D2C] hover:bg-white rounded-r-lg font-bold text-sm cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />

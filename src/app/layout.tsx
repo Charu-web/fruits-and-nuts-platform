@@ -23,20 +23,20 @@ export const metadata: Metadata = {
     "Festive Gifting Boxes",
     "Fruits and Nuts India",
   ],
-  metadataBase: new URL("https://www.fruitsandnuts.co.in"),
+  metadataBase: new URL("https://fruitsandnuts.co.in"),
   alternates: {
-    canonical: "https://www.fruitsandnuts.co.in",
+    canonical: "https://fruitsandnuts.co.in",
   },
   openGraph: {
     title: "M/S Fruits & Nuts — Flagship Gourmet E-Commerce",
     description: "Pure harvests. Royal terroirs. Direct from the orchards of Kashmir and the world.",
-    url: "https://www.fruitsandnuts.co.in",
+    url: "https://fruitsandnuts.co.in",
     siteName: "M/S Fruits & Nuts",
     locale: "en_IN",
     type: "website",
     images: [
       {
-        url: "https://www.fruitsandnuts.co.in/images/brand/og-banner.jpg",
+        url: "https://fruitsandnuts.co.in/images/brand/og-banner.jpg",
         width: 1200,
         height: 630,
         alt: "M/S Fruits & Nuts — Luxury Gourmet Dry Fruits, Dates, Teas & Gifting",
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     title: "M/S Fruits & Nuts | Luxury Gourmet Dry Fruits, Dates, Teas & Gifting",
     description:
       "Discover the world's and India's finest gourmet harvests. Certified grade-A Kashmiri Mamra almonds, royal Medjool dates, single-estate teas, and bespoke festive gifting boxes.",
-    images: ["https://www.fruitsandnuts.co.in/images/brand/og-banner.jpg"],
+    images: ["https://fruitsandnuts.co.in/images/brand/og-banner.jpg"],
   },
   robots: {
     index: true,
@@ -68,8 +68,8 @@ const organizationJsonLd = {
   "@type": "Organization",
   name: "M/S Fruits & Nuts",
   alternateName: "Fruits & Nuts India",
-  url: "https://www.fruitsandnuts.co.in",
-  logo: "https://www.fruitsandnuts.co.in/images/logo.jpg",
+  url: "https://fruitsandnuts.co.in",
+  logo: "https://fruitsandnuts.co.in/images/logo.jpg",
   description:
     "India's premier purveyor of luxury single-origin dry fruits, Kashmiri Mamra almonds, royal Medjool dates, single-estate teas, and bespoke gifting.",
   telephone: "+91-8368301495",
@@ -92,10 +92,10 @@ const websiteJsonLd = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "M/S Fruits & Nuts",
-  url: "https://www.fruitsandnuts.co.in",
+  url: "https://fruitsandnuts.co.in",
   potentialAction: {
     "@type": "SearchAction",
-    target: "https://www.fruitsandnuts.co.in/shop?q={search_term_string}",
+    target: "https://fruitsandnuts.co.in/shop?q={search_term_string}",
     "query-input": "required name=search_term_string",
   },
 };
