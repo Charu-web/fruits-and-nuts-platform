@@ -1,8 +1,36 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
 import { getProductImageUrl } from "@/lib/catalog/product-asset-registry";
 import { getProductAndVariantById } from "@/lib/catalog/storefront-catalog";
+
+export interface CartProductSnapshot {
+  productId?: string;
+  productName: string;
+  productSlug: string;
+  sku?: string;
+  weightGrams: number;
+  unit?: string;
+  packageType?: string;
+  unitPrice: number;
+  mrp?: number;
+  imageUrl?: string | null;
+  stockAvailable?: number;
+  isAvailable?: boolean;
+  stockStatus?: string;
+}
+
+export interface AddToCartOptions {
+  openDrawer?: boolean;
+  productSnapshot?: CartProductSnapshot;
+}
 
 export interface CartItemData {
   id: string;
@@ -61,12 +89,22 @@ interface CartContextType {
   cart: CartObject;
   isLoading: boolean;
   isCartLoading: boolean;
+  cartError: string | null;
+  clearCartError: () => void;
   isDrawerOpen: boolean;
   openDrawer: () => void;
   closeDrawer: () => void;
   toggleDrawer: () => void;
-  addToCart: (variantId: string, quantity?: number) => Promise<void>;
-  addItem: (variantId: string, quantity?: number) => Promise<void>;
+  addToCart: (
+    variantId: string,
+    quantity?: number,
+    options?: AddToCartOptions
+  ) => Promise<void>;
+  addItem: (
+    variantId: string,
+    quantity?: number,
+    options?: AddToCartOptions
+  ) => Promise<void>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
   updateItemQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
@@ -77,254 +115,623 @@ interface CartContextType {
   refreshCart: () => Promise<void>;
 }
 
+const GUEST_CART_STORAGE_KEY = "fn_guest_cart_items";
+const GIFT_WRAP_STORAGE_KEY = "fn_gift_wrap_enabled";
+const GIFT_MESSAGE_STORAGE_KEY = "fn_gift_message";
+
+const INITIAL_SUMMARY: CartSummaryData = {
+  subtotal: 0,
+  discount: 0,
+  totalMrp: 0,
+  discountSavings: 0,
+  couponDiscount: 0,
+  couponCode: null,
+  shippingFee: 0,
+  freeShippingThreshold: 999,
+  giftWrapFee: 0,
+  giftWrapEnabled: false,
+  giftMessage: null,
+  finalPayable: 0,
+  itemCount: 0,
+};
+
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItemData[]>([]);
-  const [summary, setSummary] = useState<CartSummaryData>({
-    subtotal: 0,
-    discount: 0,
-    totalMrp: 0,
-    discountSavings: 0,
-    couponDiscount: 0,
-    couponCode: null,
-    shippingFee: 0,
-    freeShippingThreshold: 999,
-    giftWrapFee: 0,
-    giftWrapEnabled: false,
-    finalPayable: 0,
-    itemCount: 0,
+function readStoredGiftWrap(hasItems: boolean): {
+  isWrap: boolean;
+  storedMsg: string | null;
+} {
+  if (typeof window === "undefined") {
+    return { isWrap: false, storedMsg: null };
+  }
+  if (!hasItems) {
+    try {
+      localStorage.removeItem(GIFT_WRAP_STORAGE_KEY);
+      localStorage.removeItem(GIFT_MESSAGE_STORAGE_KEY);
+    } catch {}
+    return { isWrap: false, storedMsg: null };
+  }
+  try {
+    const rawWrap = localStorage.getItem(GIFT_WRAP_STORAGE_KEY);
+    const isWrap = rawWrap ? Boolean(JSON.parse(rawWrap)) : false;
+    const storedMsg = localStorage.getItem(GIFT_MESSAGE_STORAGE_KEY);
+    return { isWrap, storedMsg: isWrap ? storedMsg || null : null };
+  } catch {
+    return { isWrap: false, storedMsg: null };
+  }
+}
+
+function readLocalGuestItems(): CartItemData[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const stored = localStorage.getItem(GUEST_CART_STORAGE_KEY);
+    if (!stored) return [];
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item: any) => item && item.variantId && Number(item.quantity) > 0)
+      .map((item: CartItemData) => {
+        const imageUrl =
+          (item.productSlug ? getProductImageUrl(item.productSlug) : null) ||
+          item.imageUrl ||
+          null;
+        const unitPrice = Number(item.unitPrice ?? item.variant?.sellingPrice ?? 0);
+        const mrp = Number(item.mrp ?? item.variant?.mrp ?? unitPrice);
+        const quantity = Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1)));
+        const weightGrams = Number(item.weightGrams ?? item.variant?.weightGrams ?? 0);
+        return {
+          ...item,
+          unitPrice,
+          mrp,
+          quantity,
+          weightGrams,
+          lineTotal: unitPrice * quantity,
+          imageUrl,
+          variant: {
+            id: item.variantId,
+            weightGrams,
+            sellingPrice: unitPrice,
+            mrp,
+            product: {
+              name: item.productName || item.variant?.product?.name || "Gourmet Item",
+              slug: item.productSlug || item.variant?.product?.slug || "",
+              images: imageUrl ? [{ imageUrl }] : item.variant?.product?.images,
+            },
+          },
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
+function formatServerCartResponse(data: any): {
+  items: CartItemData[];
+  summary: CartSummaryData;
+} {
+  const rawItems = Array.isArray(data?.items) ? data.items : [];
+  const formattedItems: CartItemData[] = rawItems.map((item: any) => {
+    const productName =
+      item.name ||
+      item.productName ||
+      item.variant?.product?.name ||
+      "Gourmet Item";
+    const productSlug =
+      item.slug || item.productSlug || item.variant?.product?.slug || "";
+    const sku = item.sku || item.variant?.sku || "";
+    const weightGrams = Number(
+      item.weightGrams ?? item.variant?.weightGrams ?? 0
+    );
+    const unit = item.unit || item.variant?.unit || "GRAMS";
+    const packageType = item.packageType || item.variant?.packageType || "POUCH";
+    const unitPrice = Number(
+      item.unitSellingPrice ??
+        item.unitPrice ??
+        item.variant?.sellingPrice ??
+        0
+    );
+    const mrp = Number(
+      item.unitMrp ?? item.mrp ?? item.variant?.mrp ?? unitPrice
+    );
+    const quantity = Math.max(1, Number(item.quantity || 1));
+    const lineTotal = Number(
+      item.lineSellingPrice ?? item.lineTotal ?? unitPrice * quantity
+    );
+    const imageUrl =
+      (productSlug ? getProductImageUrl(productSlug) : null) ||
+      item.primaryImageUrl ||
+      item.imageUrl ||
+      item.variant?.product?.images?.[0]?.imageUrl ||
+      null;
+    const stockAvailable =
+      item.stockAvailable !== undefined
+        ? Number(item.stockAvailable)
+        : item.variant?.inventory?.stockAvailable !== undefined
+        ? Number(item.variant.inventory.stockAvailable)
+        : 50;
+
+    return {
+      id: item.id,
+      variantId: item.variantId,
+      productId: item.productId || item.variant?.productId || "",
+      productName,
+      productSlug,
+      sku,
+      weightGrams,
+      unit,
+      packageType,
+      unitPrice,
+      mrp,
+      quantity,
+      lineTotal,
+      imageUrl,
+      stockAvailable,
+      variant: {
+        id: item.variantId,
+        weightGrams,
+        sellingPrice: unitPrice,
+        mrp,
+        product: {
+          name: productName,
+          slug: productSlug,
+          images: imageUrl ? [{ imageUrl }] : item.variant?.product?.images,
+        },
+      },
+    };
   });
-  const [isLoading, setIsLoading] = useState(false);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const openDrawer = () => setIsDrawerOpen(true);
-  const closeDrawer = () => setIsDrawerOpen(false);
-  const toggleDrawer = () => setIsDrawerOpen((prev) => !prev);
+  const subtotal =
+    data?.subtotal !== undefined
+      ? Number(data.subtotal)
+      : formattedItems.reduce((acc, i) => acc + i.lineTotal, 0);
+  const totalMrp =
+    data?.totalMrp !== undefined
+      ? Number(data.totalMrp)
+      : formattedItems.reduce((acc, i) => acc + i.mrp * i.quantity, 0);
+  const totalItems =
+    data?.totalItemCount !== undefined
+      ? Number(data.totalItemCount)
+      : formattedItems.reduce((acc, i) => acc + i.quantity, 0);
+  const shippingFee = subtotal >= 999 || subtotal === 0 ? 0 : 75;
+  const couponDiscount = Number(data?.couponDiscount || 0);
+  const couponCode = data?.appliedCoupon?.code || data?.couponCode || null;
 
-  const updateSummaryFromItems = (
-    currentItems: CartItemData[],
-    couponCode: string | null = null,
-    giftWrap = false,
-    giftMessage: string | null = null
-  ) => {
-    const subtotal = currentItems.reduce((acc, i) => acc + i.lineTotal, 0);
-    const totalMrp = currentItems.reduce((acc, i) => acc + i.mrp * i.quantity, 0);
-    const totalItems = currentItems.reduce((acc, i) => acc + i.quantity, 0);
-    const shippingFee = subtotal >= 999 || subtotal === 0 ? 0 : 75;
-    const giftWrapFee = giftWrap ? 50 : 0;
+  const { isWrap, storedMsg } = readStoredGiftWrap(formattedItems.length > 0);
+  const giftWrapFee = isWrap ? 50 : 0;
 
-    const newSummary: CartSummaryData = {
+  return {
+    items: formattedItems,
+    summary: {
       subtotal,
-      discount: 0,
+      discount: couponDiscount,
       totalMrp,
       discountSavings: Math.max(0, totalMrp - subtotal),
-      couponDiscount: 0,
+      couponDiscount,
       couponCode,
       shippingFee,
       freeShippingThreshold: 999,
       giftWrapFee,
-      giftWrapEnabled: giftWrap,
-      giftMessage: giftMessage || null,
-      finalPayable: subtotal + shippingFee + giftWrapFee,
+      giftWrapEnabled: isWrap,
+      giftMessage: storedMsg,
+      finalPayable: Math.max(
+        0,
+        subtotal - couponDiscount + shippingFee + giftWrapFee
+      ),
       itemCount: totalItems,
-    };
-    setItems(currentItems);
-    setSummary(newSummary);
-    try {
-      localStorage.setItem("fn_guest_cart_items", JSON.stringify(currentItems));
-      localStorage.setItem("fn_gift_wrap_enabled", JSON.stringify(giftWrap));
-      if (giftMessage) {
-        localStorage.setItem("fn_gift_message", giftMessage);
-      } else {
-        localStorage.removeItem("fn_gift_message");
-      }
-    } catch {}
+    },
   };
+}
+
+export function CartProvider({ children }: { children: React.ReactNode }) {
+  const [items, setItems] = useState<CartItemData[]>([]);
+  const [summary, setSummary] = useState<CartSummaryData>(INITIAL_SUMMARY);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [cartError, setCartError] = useState<string | null>(null);
+
+  const itemsRef = useRef<CartItemData[]>([]);
+  const summaryRef = useRef<CartSummaryData>(INITIAL_SUMMARY);
+  const pendingAddRef = useRef<Set<string>>(new Set());
+  const mergeInFlightRef = useRef<Promise<any> | null>(null);
+
+  const commitState = useCallback(
+    (
+      nextItems: CartItemData[],
+      nextSummary: CartSummaryData,
+      persistGuestItems = false
+    ) => {
+      itemsRef.current = nextItems;
+      summaryRef.current = nextSummary;
+      setItems(nextItems);
+      setSummary(nextSummary);
+
+      if (typeof window !== "undefined") {
+        try {
+          if (persistGuestItems) {
+            localStorage.setItem(
+              GUEST_CART_STORAGE_KEY,
+              JSON.stringify(nextItems)
+            );
+          }
+          localStorage.setItem(
+            GIFT_WRAP_STORAGE_KEY,
+            JSON.stringify(nextSummary.giftWrapEnabled)
+          );
+          if (nextSummary.giftMessage) {
+            localStorage.setItem(
+              GIFT_MESSAGE_STORAGE_KEY,
+              nextSummary.giftMessage
+            );
+          } else {
+            localStorage.removeItem(GIFT_MESSAGE_STORAGE_KEY);
+          }
+        } catch {}
+      }
+    },
+    []
+  );
+
+  const buildSummaryFromItems = useCallback(
+    (
+      currentItems: CartItemData[],
+      couponCode: string | null = null,
+      couponDiscount = 0,
+      giftWrap = false,
+      giftMessage: string | null = null
+    ): CartSummaryData => {
+      const subtotal = currentItems.reduce((acc, i) => acc + i.lineTotal, 0);
+      const totalMrp = currentItems.reduce(
+        (acc, i) => acc + i.mrp * i.quantity,
+        0
+      );
+      const totalItems = currentItems.reduce((acc, i) => acc + i.quantity, 0);
+      const shippingFee = subtotal >= 999 || subtotal === 0 ? 0 : 75;
+      const effectiveWrap = currentItems.length > 0 ? giftWrap : false;
+      const giftWrapFee = effectiveWrap ? 50 : 0;
+      const effectiveCouponDiscount =
+        currentItems.length > 0 ? Math.min(subtotal, couponDiscount) : 0;
+
+      return {
+        subtotal,
+        discount: effectiveCouponDiscount,
+        totalMrp,
+        discountSavings: Math.max(0, totalMrp - subtotal),
+        couponDiscount: effectiveCouponDiscount,
+        couponCode: currentItems.length > 0 ? couponCode : null,
+        shippingFee,
+        freeShippingThreshold: 999,
+        giftWrapFee,
+        giftWrapEnabled: effectiveWrap,
+        giftMessage: effectiveWrap ? giftMessage || null : null,
+        finalPayable: Math.max(
+          0,
+          subtotal - effectiveCouponDiscount + shippingFee + giftWrapFee
+        ),
+        itemCount: totalItems,
+      };
+    },
+    []
+  );
+
+  const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
+  const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
+  const toggleDrawer = useCallback(() => setIsDrawerOpen((prev) => !prev), []);
+  const clearCartError = useCallback(() => setCartError(null), []);
+
+  const applyServerCart = useCallback(
+    (data: any) => {
+      const formatted = formatServerCartResponse(data);
+      commitState(formatted.items, formatted.summary, false);
+    },
+    [commitState]
+  );
 
   const refreshCart = useCallback(async () => {
     try {
       setIsLoading(true);
-      const res = await fetch("/api/v1/cart");
+      const res = await fetch("/api/v1/cart", { cache: "no-store" });
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
-          const rawItems = json.data.items || [];
-          const formattedItems: CartItemData[] = rawItems.map((item: any) => ({
-            id: item.id,
-            variantId: item.variantId,
-            productId: item.variant?.productId || "",
-            productName: item.variant?.product?.name || "Gourmet Item",
-            productSlug: item.variant?.product?.slug || "",
-            sku: item.variant?.sku || "",
-            weightGrams: item.variant?.weightGrams ? Number(item.variant.weightGrams) : 0,
-            unit: item.variant?.unit || "GRAMS",
-            packageType: item.variant?.packageType || "POUCH",
-            unitPrice: item.variant?.sellingPrice ? Number(item.variant.sellingPrice) : 0,
-            mrp: item.variant?.mrp ? Number(item.variant.mrp) : 0,
-            quantity: item.quantity,
-            lineTotal: (item.variant?.sellingPrice ? Number(item.variant.sellingPrice) : 0) * item.quantity,
-            imageUrl:
-              (item.variant?.product?.slug ? getProductImageUrl(item.variant.product.slug) : null) ||
-              item.variant?.product?.images?.[0]?.imageUrl ||
-              null,
-            stockAvailable: item.variant?.inventory?.stockAvailable || 50,
-            variant: {
-              id: item.variantId,
-              weightGrams: item.variant?.weightGrams ? Number(item.variant.weightGrams) : 0,
-              sellingPrice: item.variant?.sellingPrice ? Number(item.variant.sellingPrice) : 0,
-              mrp: item.variant?.mrp ? Number(item.variant.mrp) : 0,
-              product: item.variant?.product,
-            },
-          }));
+          // If authenticated and offline guest items exist in localStorage, merge them once with an in-flight lock
+          const localGuestItems = readLocalGuestItems();
+          if (json.data.userId && localGuestItems.length > 0) {
+            try {
+              if (!mergeInFlightRef.current) {
+                mergeInFlightRef.current = fetch("/api/v1/cart/merge", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    items: localGuestItems.map((i) => ({
+                      variantId: i.variantId,
+                      quantity: i.quantity,
+                      sku: i.sku || undefined,
+                      productSlug: i.productSlug || undefined,
+                      weightGrams: i.weightGrams || undefined,
+                    })),
+                  }),
+                })
+                  .then(async (mergeRes) => {
+                    if (!mergeRes.ok) return null;
+                    const mergeJson = await mergeRes.json().catch(() => null);
+                    if (mergeJson?.success && mergeJson?.data) {
+                      try {
+                        localStorage.removeItem(GUEST_CART_STORAGE_KEY);
+                      } catch {}
+                      return mergeJson.data;
+                    }
+                    return null;
+                  })
+                  .finally(() => {
+                    mergeInFlightRef.current = null;
+                  });
+              }
 
-          const subtotal = formattedItems.reduce((acc, i) => acc + i.lineTotal, 0);
-          const totalMrp = formattedItems.reduce((acc, i) => acc + i.mrp * i.quantity, 0);
-          const totalItems = formattedItems.reduce((acc, i) => acc + i.quantity, 0);
-          const shippingFee = subtotal >= 999 || subtotal === 0 ? 0 : 75;
-
-          const couponDiscount = Number(json.data.couponDiscount || 0);
-          let isWrap = false;
-          let storedMsg: string | null = null;
-          if (typeof window !== "undefined") {
-            if (formattedItems.length > 0) {
-              try {
-                const rawWrap = localStorage.getItem("fn_gift_wrap_enabled");
-                isWrap = rawWrap ? Boolean(JSON.parse(rawWrap)) : false;
-                storedMsg = localStorage.getItem("fn_gift_message");
-              } catch {}
-            } else {
-              try {
-                localStorage.removeItem("fn_gift_wrap_enabled");
-                localStorage.removeItem("fn_gift_message");
-              } catch {}
+              const mergedData = await mergeInFlightRef.current;
+              if (mergedData) {
+                applyServerCart(mergedData);
+                return;
+              }
+            } catch (mergeErr) {
+              console.warn("Guest cart merge warning:", mergeErr);
             }
           }
-          const giftWrapFee = isWrap ? 50 : 0;
 
-          setItems(formattedItems);
-          setSummary({
-            subtotal,
-            discount: couponDiscount,
-            totalMrp,
-            discountSavings: Math.max(0, totalMrp - subtotal),
-            couponDiscount,
-            couponCode: json.data.couponCode || null,
-            shippingFee,
-            freeShippingThreshold: 999,
-            giftWrapFee,
-            giftWrapEnabled: isWrap,
-            giftMessage: isWrap ? (storedMsg || null) : null,
-            finalPayable: Math.max(0, subtotal - couponDiscount + shippingFee + giftWrapFee),
-            itemCount: totalItems,
-          });
+          // If server cart is empty (guest) but localStorage has fallback items, sync them up
+          if (
+            !json.data.userId &&
+            (!json.data.items || json.data.items.length === 0) &&
+            localGuestItems.length > 0
+          ) {
+            const { isWrap, storedMsg } = readStoredGiftWrap(true);
+            const localSummary = buildSummaryFromItems(
+              localGuestItems,
+              null,
+              0,
+              isWrap,
+              storedMsg
+            );
+            commitState(localGuestItems, localSummary, true);
+            return;
+          }
+
+          applyServerCart(json.data);
           return;
         }
       }
 
-      // Guest / offline fallback from localStorage
-      if (typeof window !== "undefined") {
-        const stored = localStorage.getItem("fn_guest_cart_items");
-        const storedWrap = localStorage.getItem("fn_gift_wrap_enabled");
-        const storedMsg = localStorage.getItem("fn_gift_message");
-        const isWrap = storedWrap ? JSON.parse(storedWrap) : false;
-        if (stored) {
-          try {
-            const parsed = JSON.parse(stored);
-            if (Array.isArray(parsed)) {
-              const enriched = parsed.map((item: CartItemData) => ({
-                ...item,
-                imageUrl:
-                  (item.productSlug ? getProductImageUrl(item.productSlug) : null) ||
-                  item.imageUrl ||
-                  null,
-              }));
-              updateSummaryFromItems(enriched, null, isWrap, storedMsg);
-            }
-          } catch {}
-        }
-      }
+      // Offline / server unavailable fallback from localStorage
+      const localItems = readLocalGuestItems();
+      const { isWrap, storedMsg } = readStoredGiftWrap(localItems.length > 0);
+      const localSummary = buildSummaryFromItems(
+        localItems,
+        null,
+        0,
+        isWrap,
+        storedMsg
+      );
+      commitState(localItems, localSummary, false);
     } catch (err) {
       console.error("Failed to load cart:", err);
+      const localItems = readLocalGuestItems();
+      const { isWrap, storedMsg } = readStoredGiftWrap(localItems.length > 0);
+      const localSummary = buildSummaryFromItems(
+        localItems,
+        null,
+        0,
+        isWrap,
+        storedMsg
+      );
+      commitState(localItems, localSummary, false);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [applyServerCart, buildSummaryFromItems, commitState]);
 
   useEffect(() => {
     refreshCart();
-  }, [refreshCart]);
 
-  const addToCart = async (variantId: string, quantity = 1) => {
-    setIsLoading(true);
-    try {
-      const res = await fetch("/api/v1/cart/items", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ variantId, quantity }),
-      });
-      if (res.ok) {
-        await refreshCart();
-        openDrawer();
-        return;
+    const handleAuthChanged = (event: Event) => {
+      const customEvent = event as CustomEvent<{ action?: string }>;
+      if (customEvent.detail?.action === "logout") {
+        // Reset only in-memory UI state and re-hydrate guest session without mutating any server user cart
+        setIsDrawerOpen(false);
+        setCartError(null);
+        commitState([], INITIAL_SUMMARY, false);
       }
-    } catch {
-      // API call failed, handle local guest addition below
+      refreshCart();
+    };
+    window.addEventListener("fn-auth-changed", handleAuthChanged);
+    return () => {
+      window.removeEventListener("fn-auth-changed", handleAuthChanged);
+    };
+  }, [commitState, refreshCart]);
+
+  const addToCart = async (
+    variantId: string,
+    quantity = 1,
+    options?: AddToCartOptions
+  ) => {
+    if (!variantId) return;
+    const safeQuantity = Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)));
+    const shouldOpenDrawer = options?.openDrawer !== false;
+    const snapshot = options?.productSnapshot;
+
+    // Prevent duplicate concurrent requests for the same variant
+    if (pendingAddRef.current.has(variantId)) {
+      return;
     }
 
-    // Guest Cart Local Fallback (matches Nutraj guest shopping flow)
-    const matched = getProductAndVariantById(variantId);
-    if (matched) {
-      const { product, variant } = matched;
-      setItems((prevItems) => {
-        const existingIdx = prevItems.findIndex((i) => i.variantId === variantId);
+    // Immediate client-side out-of-stock guard
+    if (
+      snapshot?.isAvailable === false ||
+      snapshot?.stockStatus === "OUT_OF_STOCK" ||
+      (snapshot?.stockAvailable !== undefined && snapshot.stockAvailable <= 0)
+    ) {
+      const msg = `${snapshot.productName || "This product"} is currently out of stock.`;
+      setCartError(msg);
+      throw new Error(msg);
+    }
+
+    pendingAddRef.current.add(variantId);
+    setIsLoading(true);
+    setCartError(null);
+
+    try {
+      const staticMatch = getProductAndVariantById(variantId);
+      const payload = {
+        variantId,
+        quantity: safeQuantity,
+        sku: snapshot?.sku || staticMatch?.variant?.sku,
+        productSlug: snapshot?.productSlug || staticMatch?.product?.slug,
+        weightGrams: snapshot?.weightGrams ?? staticMatch?.variant?.weightGrams,
+      };
+
+      let shouldFallbackToLocal = false;
+
+      try {
+        const res = await fetch("/api/v1/cart/items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const json = await res.json().catch(() => null);
+
+        if (res.ok && json?.success && json?.data) {
+          applyServerCart(json.data);
+          if (shouldOpenDrawer) openDrawer();
+          return;
+        }
+
+        // Respect authoritative 4xx stock / validation errors (do NOT bypass out-of-stock!)
+        if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 404) {
+          const errMessage =
+            json?.error?.message || "Unable to add this item to your cart.";
+          setCartError(errMessage);
+          throw new Error(errMessage);
+        }
+
+        // 401, 404 (e.g. unseeded dev item), or 5xx -> fall back to local guest cart
+        shouldFallbackToLocal = true;
+      } catch (networkErr: any) {
+        if (
+          networkErr instanceof Error &&
+          !shouldFallbackToLocal &&
+          networkErr.message &&
+          !networkErr.message.toLowerCase().includes("fetch") &&
+          !networkErr.message.toLowerCase().includes("network")
+        ) {
+          throw networkErr;
+        }
+        shouldFallbackToLocal = true;
+      }
+
+      if (shouldFallbackToLocal) {
+        // Local guest fallback supports BOTH live productSnapshot (DB UUIDs) and static catalog items
+        const matched = staticMatch;
+
+        if (matched && (matched.product.stockStatus === "OUT_OF_STOCK" || matched.variant.isAvailable === false)) {
+          const msg = `${matched.product.name} is currently out of stock.`;
+          setCartError(msg);
+          throw new Error(msg);
+        }
+
+        const resolvedName = snapshot?.productName || matched?.product.name;
+        const resolvedSlug = snapshot?.productSlug || matched?.product.slug || "";
+        const resolvedPrice =
+          snapshot?.unitPrice ?? matched?.variant.sellingPrice;
+
+        if (!resolvedName || resolvedPrice === undefined) {
+          const msg = "Unable to add item to cart. Please refresh and try again.";
+          setCartError(msg);
+          throw new Error(msg);
+        }
+
+        const resolvedMrp = snapshot?.mrp ?? matched?.variant.mrp ?? resolvedPrice;
+        const resolvedWeight =
+          snapshot?.weightGrams ?? matched?.variant.weightGrams ?? 250;
+        const resolvedUnit = snapshot?.unit || matched?.variant.unit || "GRAMS";
+        const resolvedSku = snapshot?.sku || matched?.variant.sku || "";
+        const resolvedPackage =
+          snapshot?.packageType || matched?.variant.packageType || "POUCH";
+        const resolvedImage =
+          snapshot?.imageUrl ||
+          matched?.product.primaryImage?.imageUrl ||
+          (resolvedSlug ? getProductImageUrl(resolvedSlug) : null);
+        const resolvedProductId =
+          snapshot?.productId || matched?.product.id || variantId;
+        const resolvedStock = snapshot?.stockAvailable ?? 50;
+
+        const prevItems = itemsRef.current;
+        const existingIdx = prevItems.findIndex(
+          (i) => i.variantId === variantId
+        );
+
         let updatedItems: CartItemData[];
         if (existingIdx > -1) {
+          const nextQty = Math.min(99, prevItems[existingIdx].quantity + safeQuantity);
+          if (nextQty > resolvedStock) {
+            const msg = `Only ${resolvedStock} units are currently available in stock.`;
+            setCartError(msg);
+            throw new Error(msg);
+          }
           updatedItems = prevItems.map((item, idx) =>
             idx === existingIdx
               ? {
                   ...item,
-                  quantity: item.quantity + quantity,
-                  lineTotal: (item.quantity + quantity) * item.unitPrice,
+                  quantity: nextQty,
+                  lineTotal: nextQty * item.unitPrice,
                 }
               : item
           );
         } else {
           const newItem: CartItemData = {
-            id: `guest-item-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-            variantId: variant.id,
-            productId: product.id,
-            productName: product.name,
-            productSlug: product.slug,
-            sku: variant.sku,
-            weightGrams: variant.weightGrams,
-            unit: variant.unit,
-            packageType: "POUCH",
-            unitPrice: variant.sellingPrice,
-            mrp: variant.mrp,
-            quantity,
-            lineTotal: variant.sellingPrice * quantity,
-            imageUrl: product.primaryImage?.imageUrl || getProductImageUrl(product.slug),
-            stockAvailable: 50,
+            id: `guest-item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            variantId,
+            productId: resolvedProductId,
+            productName: resolvedName,
+            productSlug: resolvedSlug,
+            sku: resolvedSku,
+            weightGrams: resolvedWeight,
+            unit: resolvedUnit,
+            packageType: resolvedPackage,
+            unitPrice: resolvedPrice,
+            mrp: resolvedMrp,
+            quantity: safeQuantity,
+            lineTotal: resolvedPrice * safeQuantity,
+            imageUrl: resolvedImage,
+            stockAvailable: resolvedStock,
             variant: {
-              id: variant.id,
-              weightGrams: variant.weightGrams,
-              sellingPrice: variant.sellingPrice,
-              mrp: variant.mrp,
+              id: variantId,
+              weightGrams: resolvedWeight,
+              sellingPrice: resolvedPrice,
+              mrp: resolvedMrp,
               product: {
-                name: product.name,
-                slug: product.slug,
+                name: resolvedName,
+                slug: resolvedSlug,
+                images: resolvedImage ? [{ imageUrl: resolvedImage }] : undefined,
               },
             },
           };
           updatedItems = [...prevItems, newItem];
         }
-        updateSummaryFromItems(updatedItems, summary.couponCode, summary.giftWrapEnabled, summary.giftMessage);
-        return updatedItems;
-      });
-      openDrawer();
+
+        const curSummary = summaryRef.current;
+        const nextSummary = buildSummaryFromItems(
+          updatedItems,
+          curSummary.couponCode,
+          curSummary.couponDiscount,
+          curSummary.giftWrapEnabled,
+          curSummary.giftMessage || null
+        );
+        commitState(updatedItems, nextSummary, true);
+        if (shouldOpenDrawer) openDrawer();
+      }
+    } finally {
+      pendingAddRef.current.delete(variantId);
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   const updateQuantity = async (itemId: string, quantity: number) => {
@@ -332,59 +739,89 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       await removeItem(itemId);
       return;
     }
+    const safeQty = Math.min(99, Math.floor(Number(quantity) || 1));
     setIsLoading(true);
-    try {
-      const res = await fetch(`/api/v1/cart/items/${itemId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quantity }),
-      });
-      if (res.ok) {
-        await refreshCart();
-        setIsLoading(false);
-        return;
-      }
-    } catch {}
+    setCartError(null);
 
-    // Guest update fallback
-    setItems((prevItems) => {
-      const updated = prevItems.map((item) =>
+    try {
+      const isLocalGuestId = itemId.startsWith("guest-item-");
+      if (!isLocalGuestId) {
+        try {
+          const res = await fetch(`/api/v1/cart/items/${itemId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ quantity: safeQty }),
+          });
+          const json = await res.json().catch(() => null);
+          if (res.ok && json?.success && json?.data) {
+            applyServerCart(json.data);
+            return;
+          }
+          if (res.status >= 400 && res.status < 500 && res.status !== 401 && res.status !== 404) {
+            setCartError(json?.error?.message || "Unable to update quantity.");
+            return;
+          }
+        } catch {}
+      }
+
+      // Local guest update fallback
+      const updated = itemsRef.current.map((item) =>
         item.id === itemId
           ? {
               ...item,
-              quantity,
-              lineTotal: quantity * item.unitPrice,
+              quantity: safeQty,
+              lineTotal: safeQty * item.unitPrice,
             }
           : item
       );
-      updateSummaryFromItems(updated, summary.couponCode, summary.giftWrapEnabled, summary.giftMessage);
-      return updated;
-    });
-    setIsLoading(false);
+      const curSummary = summaryRef.current;
+      const nextSummary = buildSummaryFromItems(
+        updated,
+        curSummary.couponCode,
+        curSummary.couponDiscount,
+        curSummary.giftWrapEnabled,
+        curSummary.giftMessage || null
+      );
+      commitState(updated, nextSummary, true);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const removeItem = async (itemId: string) => {
     setIsLoading(true);
+    setCartError(null);
     try {
-      const res = await fetch(`/api/v1/cart/items/${itemId}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        await refreshCart();
-        setIsLoading(false);
-        return;
+      const isLocalGuestId = itemId.startsWith("guest-item-");
+      if (!isLocalGuestId) {
+        try {
+          const res = await fetch(`/api/v1/cart/items/${itemId}`, {
+            method: "DELETE",
+          });
+          const json = await res.json().catch(() => null);
+          if (res.ok && json?.success && json?.data) {
+            applyServerCart(json.data);
+            return;
+          }
+        } catch {}
       }
-    } catch {}
 
-    // Guest remove fallback
-    setItems((prevItems) => {
-      const updated = prevItems.filter((item) => item.id !== itemId);
-      const keepWrap = updated.length > 0 ? summary.giftWrapEnabled : false;
-      const keepMsg = updated.length > 0 ? summary.giftMessage : null;
-      updateSummaryFromItems(updated, summary.couponCode, keepWrap, keepMsg);
-      return updated;
-    });
-    setIsLoading(false);
+      // Local guest remove fallback
+      const updated = itemsRef.current.filter((item) => item.id !== itemId);
+      const curSummary = summaryRef.current;
+      const keepWrap = updated.length > 0 ? curSummary.giftWrapEnabled : false;
+      const keepMsg = updated.length > 0 ? curSummary.giftMessage || null : null;
+      const nextSummary = buildSummaryFromItems(
+        updated,
+        curSummary.couponCode,
+        curSummary.couponDiscount,
+        keepWrap,
+        keepMsg
+      );
+      commitState(updated, nextSummary, true);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const applyCoupon = async (code: string) => {
@@ -395,10 +832,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ code }),
       });
       if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          await refreshCart();
-          return { success: true, message: `Coupon '${code}' applied successfully!` };
+        const json = await res.json();
+        if (json.success && json.data) {
+          applyServerCart(json.data);
+          return {
+            success: true,
+            message: `Coupon '${code}' applied successfully!`,
+          };
         }
       }
     } catch {}
@@ -406,62 +846,76 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     // Verified local promotional coupons
     const upper = code.trim().toUpperCase();
     if (upper === "ROYAL10" || upper === "WELCOME10") {
-      const disc = Math.round(summary.subtotal * 0.1);
-      setSummary((prev) => ({
-        ...prev,
+      const curSummary = summaryRef.current;
+      const disc = Math.round(curSummary.subtotal * 0.1);
+      const nextSummary: CartSummaryData = {
+        ...curSummary,
         couponCode: upper,
         couponDiscount: disc,
-        finalPayable: Math.max(0, prev.subtotal - disc + prev.shippingFee + prev.giftWrapFee),
-      }));
-      return { success: true, message: `Promo Code '${upper}' applied (10% discount)!` };
+        discount: disc,
+        finalPayable: Math.max(
+          0,
+          curSummary.subtotal - disc + curSummary.shippingFee + curSummary.giftWrapFee
+        ),
+      };
+      commitState(itemsRef.current, nextSummary, false);
+      return {
+        success: true,
+        message: `Promo Code '${upper}' applied (10% discount)!`,
+      };
     }
     return { success: false, message: "Invalid or expired coupon code." };
   };
 
   const removeCoupon = async () => {
     try {
-      await fetch("/api/v1/cart/coupon", { method: "DELETE" });
-      await refreshCart();
+      const res = await fetch("/api/v1/cart/coupon", { method: "DELETE" });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data) {
+          applyServerCart(json.data);
+          return;
+        }
+      }
     } catch {}
-    setSummary((prev) => ({
-      ...prev,
+    const curSummary = summaryRef.current;
+    const nextSummary: CartSummaryData = {
+      ...curSummary,
       couponCode: null,
       couponDiscount: 0,
-      finalPayable: prev.subtotal + prev.shippingFee + prev.giftWrapFee,
-    }));
+      discount: 0,
+      finalPayable:
+        curSummary.subtotal + curSummary.shippingFee + curSummary.giftWrapFee,
+    };
+    commitState(itemsRef.current, nextSummary, false);
   };
 
   const toggleGiftWrap = async (enabled: boolean, message?: string) => {
-    const msg = message !== undefined ? message : summary.giftMessage;
-    setSummary((prev) => ({
-      ...prev,
+    const curSummary = summaryRef.current;
+    const msg = message !== undefined ? message : curSummary.giftMessage || null;
+    const nextSummary: CartSummaryData = {
+      ...curSummary,
       giftWrapEnabled: enabled,
       giftWrapFee: enabled ? 50 : 0,
-      giftMessage: enabled ? (msg || null) : null,
-      finalPayable: prev.subtotal + (enabled ? 50 : 0) + prev.shippingFee - prev.couponDiscount,
-    }));
-    try {
-      localStorage.setItem("fn_gift_wrap_enabled", JSON.stringify(enabled));
-      if (enabled && msg) {
-        localStorage.setItem("fn_gift_message", msg);
-      } else if (!enabled) {
-        localStorage.removeItem("fn_gift_message");
-      }
-    } catch {}
+      giftMessage: enabled ? msg || null : null,
+      finalPayable: Math.max(
+        0,
+        curSummary.subtotal +
+          (enabled ? 50 : 0) +
+          curSummary.shippingFee -
+          curSummary.couponDiscount
+      ),
+    };
+    commitState(itemsRef.current, nextSummary, false);
   };
 
   const setGiftMessage = (message: string | null) => {
-    setSummary((prev) => ({
-      ...prev,
+    const curSummary = summaryRef.current;
+    const nextSummary: CartSummaryData = {
+      ...curSummary,
       giftMessage: message,
-    }));
-    try {
-      if (message) {
-        localStorage.setItem("fn_gift_message", message);
-      } else {
-        localStorage.removeItem("fn_gift_message");
-      }
-    } catch {}
+    };
+    commitState(itemsRef.current, nextSummary, false);
   };
 
   const cart: CartObject = {
@@ -478,6 +932,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         cart,
         isLoading,
         isCartLoading: isLoading,
+        cartError,
+        clearCartError,
         isDrawerOpen,
         openDrawer,
         closeDrawer,

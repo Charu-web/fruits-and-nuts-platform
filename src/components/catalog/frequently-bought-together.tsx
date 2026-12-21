@@ -42,12 +42,45 @@ export function FrequentlyBoughtTogether({ slug }: FrequentlyBoughtTogetherProps
 
   if (!bundle) return null;
 
+  const parseWeightLabelToGrams = (label: string): number => {
+    const match = label.match(/(\d+(?:\.\d+)?)\s*(kg|g)/i);
+    if (!match) return 250;
+    const value = parseFloat(match[1]);
+    return match[2].toLowerCase() === "kg" ? Math.round(value * 1000) : Math.round(value);
+  };
+
   const handleAddBoth = async () => {
     if (isAdding) return;
     try {
       setIsAdding(true);
-      await addItem(bundle.primaryProduct.variant.id, 1);
-      await addItem(bundle.complementaryProduct.variant.id, 1);
+      await addItem(bundle.primaryProduct.variant.id, 1, {
+        openDrawer: false,
+        productSnapshot: {
+          productId: bundle.primaryProduct.id,
+          productName: bundle.primaryProduct.name,
+          productSlug: bundle.primaryProduct.slug,
+          sku: bundle.primaryProduct.variant.sku,
+          weightGrams: parseWeightLabelToGrams(bundle.primaryProduct.variant.weightLabel),
+          unitPrice: bundle.primaryProduct.variant.sellingPrice,
+          mrp: bundle.primaryProduct.variant.mrp,
+          imageUrl: bundle.primaryProduct.imageUrl || null,
+          isAvailable: true,
+        },
+      });
+      await addItem(bundle.complementaryProduct.variant.id, 1, {
+        openDrawer: true,
+        productSnapshot: {
+          productId: bundle.complementaryProduct.id,
+          productName: bundle.complementaryProduct.name,
+          productSlug: bundle.complementaryProduct.slug,
+          sku: bundle.complementaryProduct.variant.sku,
+          weightGrams: parseWeightLabelToGrams(bundle.complementaryProduct.variant.weightLabel),
+          unitPrice: bundle.complementaryProduct.variant.sellingPrice,
+          mrp: bundle.complementaryProduct.variant.mrp,
+          imageUrl: bundle.complementaryProduct.imageUrl || null,
+          isAvailable: true,
+        },
+      });
       setIsAdded(true);
       openDrawer();
       setTimeout(() => setIsAdded(false), 3000);

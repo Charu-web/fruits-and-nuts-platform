@@ -45,6 +45,9 @@ export default function RegisterPage() {
 
       const json = await res.json();
       if (res.ok && json.success) {
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("fn-auth-changed"));
+        }
         router.push("/account");
       } else {
         const errorDetail = json.error?.details?.[0]?.message;

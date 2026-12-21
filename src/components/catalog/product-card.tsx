@@ -58,6 +58,7 @@ export function ProductCard({
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const [isAdding, setIsAdding] = useState(false);
   const [addedNotification, setAddedNotification] = useState(false);
+  const [cardError, setCardError] = useState<string | null>(null);
   const [isWishlisted, setIsWishlisted] = useState(false);
 
   // Read saved wishlist from localStorage
@@ -144,12 +145,34 @@ export function ProductCard({
     }
 
     try {
+      setCardError(null);
       setIsAdding(true);
-      await addItem(variantIdToAdd, 1);
+      await addItem(variantIdToAdd, 1, {
+        openDrawer: true,
+        productSnapshot: {
+          productId: id,
+          productName: name,
+          productSlug: slug,
+          sku: selectedVariant?.sku || variants[0]?.sku,
+          weightGrams: selectedVariant?.weightGrams ?? variants[0]?.weightGrams ?? 250,
+          unit: selectedVariant?.unit || variants[0]?.unit || "GRAMS",
+          packageType: selectedVariant?.packageType || variants[0]?.packageType || "POUCH",
+          unitPrice: currentPrice,
+          mrp: currentMrp,
+          imageUrl: primaryImage?.imageUrl || getProductImageUrl(slug),
+          isAvailable: !isOutOfStock,
+          stockStatus,
+        },
+      });
       setAddedNotification(true);
       setTimeout(() => setAddedNotification(false), 2000);
-    } catch {
-      // Cart context handles error display
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not add item to cart. Please try again.";
+      setCardError(msg);
+      setTimeout(() => setCardError(null), 4000);
     } finally {
       setIsAdding(false);
     }
@@ -281,6 +304,7 @@ export function ProductCard({
                     e.preventDefault();
                     e.stopPropagation();
                     setSelectedVariantIndex(idx);
+                    if (cardError) setCardError(null);
                   }}
                   className={`text-xs px-2.5 py-1 rounded-md font-medium border transition-all duration-200 cursor-pointer ${
                     selectedVariantIndex === idx
@@ -365,6 +389,15 @@ export function ProductCard({
               )}
             </button>
           </div>
+
+          {cardError && (
+            <p
+              role="alert"
+              className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-2.5 py-1.5 leading-snug"
+            >
+              {cardError}
+            </p>
+          )}
 
           <button
             type="button"

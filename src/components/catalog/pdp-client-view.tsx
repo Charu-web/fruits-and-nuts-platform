@@ -166,6 +166,7 @@ export function PDPClientView({ product }: { product: PDPProductData }) {
   // Cart action state
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [addSuccessMessage, setAddSuccessMessage] = useState(false);
+  const [cartActionError, setCartActionError] = useState<string | null>(null);
   const [whatsappError, setWhatsappError] = useState<string | null>(null);
 
   const selectedVariant = product.variants[selectedVariantIndex] || product.variants[0];
@@ -241,25 +242,60 @@ export function PDPClientView({ product }: { product: PDPProductData }) {
     }
   };
 
-  const handleAddToCart = async (openDrawer = true) => {
-    if (!selectedVariant || !selectedVariant.isAvailable || isAddingToCart) return;
+  const handleAddToCart = async (openDrawer = true): Promise<boolean> => {
+    if (!selectedVariant || !selectedVariant.isAvailable || isAddingToCart) {
+      if (selectedVariant && !selectedVariant.isAvailable) {
+        setCartActionError("This variant is currently out of stock.");
+      }
+      return false;
+    }
 
     try {
+      setCartActionError(null);
       setIsAddingToCart(true);
-      await addItem(selectedVariant.id, quantity);
+      await addItem(selectedVariant.id, quantity, {
+        openDrawer,
+        productSnapshot: {
+          productId: product.id,
+          productName: product.name,
+          productSlug: product.slug,
+          sku: selectedVariant.sku || product.skuBase,
+          weightGrams: selectedVariant.weightGrams,
+          unit: selectedVariant.unit,
+          packageType: selectedVariant.packageType,
+          unitPrice: selectedVariant.sellingPrice,
+          mrp: selectedVariant.mrp,
+          imageUrl: currentImage?.imageUrl || fallbackImgUrl || null,
+          isAvailable: selectedVariant.isAvailable,
+          stockStatus: selectedVariant.stockStatus,
+        },
+      });
       setAddSuccessMessage(true);
       setTimeout(() => setAddSuccessMessage(false), 2500);
-    } catch (err) {
+      return true;
+    } catch (err: unknown) {
       console.error("Failed to add to cart", err);
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not add this item to your cart. Please try again.";
+      setCartActionError(msg);
+      setTimeout(() => setCartActionError(null), 5000);
+      return false;
     } finally {
       setIsAddingToCart(false);
     }
   };
 
   const handleBuyNow = async () => {
-    if (!selectedVariant || !selectedVariant.isAvailable) return;
-    await handleAddToCart(false);
-    window.location.href = "/checkout";
+    if (!selectedVariant || !selectedVariant.isAvailable) {
+      setCartActionError("This variant is currently out of stock.");
+      return;
+    }
+    const added = await handleAddToCart(false);
+    if (added) {
+      window.location.href = "/checkout";
+    }
   };
 
   const handleShopOnWhatsApp = () => {
@@ -502,7 +538,10 @@ export function PDPClientView({ product }: { product: PDPProductData }) {
                 <button
                   key={variant.id}
                   type="button"
-                  onClick={() => setSelectedVariantIndex(idx)}
+                  onClick={() => {
+                    setSelectedVariantIndex(idx);
+                    if (cartActionError) setCartActionError(null);
+                  }}
                   className={`px-4 py-2.5 rounded-md text-xs font-semibold border-2 transition-all flex flex-col items-center cursor-pointer ${
                     selectedVariantIndex === idx
                       ? "border-[#173D2C] bg-[#173D2C] text-[#FAF7F0] shadow-xs"
@@ -588,6 +627,15 @@ export function PDPClientView({ product }: { product: PDPProductData }) {
                 <Heart className={`w-5 h-5 ${isWishlisted ? "fill-rose-500 text-rose-500" : ""}`} />
               </button>
             </div>
+
+            {cartActionError && (
+              <p
+                role="alert"
+                className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-md px-3 py-2"
+              >
+                {cartActionError}
+              </p>
+            )}
 
             {selectedVariant?.isAvailable && (
               <button

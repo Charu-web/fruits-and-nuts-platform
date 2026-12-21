@@ -165,7 +165,13 @@ async function runPhase8OrderEmailTests() {
   );
 
   // If an existing order has missing or invalid email, notification dispatcher safely logs without throwing
-  const invalidEmailOrder = { ...codOrder, id: "ord-test-noemail", customerEmail: "invalid-format" };
+  const invalidEmailOrder = {
+    ...codOrder,
+    id: "ord-test-noemail",
+    orderNumber: "FN-2026-NOEMAIL-404",
+    userId: undefined,
+    customerEmail: "invalid-format",
+  };
   const safeHandlingRes = await NotificationService.sendOrderConfirmationEmail(invalidEmailOrder);
   assert.strictEqual(safeHandlingRes.sent, false);
   assert.strictEqual(safeHandlingRes.provider, "NO_EMAIL");

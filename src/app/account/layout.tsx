@@ -60,6 +60,11 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   const handleLogout = async () => {
     try {
       await fetch("/api/v1/auth/logout", { method: "POST" });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("fn-auth-changed", { detail: { action: "logout" } })
+        );
+      }
       router.push("/login");
     } catch {
       router.push("/login");

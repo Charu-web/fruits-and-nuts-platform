@@ -6,6 +6,7 @@ import { useCart } from "@/components/cart/cart-context";
 import Link from "next/link";
 import { ProductImageFrame } from "@/components/catalog/product-image-frame";
 import { getProductImageUrl } from "@/lib/catalog/product-asset-registry";
+import { getProductAndVariantById } from "@/lib/catalog/storefront-catalog";
 
 interface BoxType {
   id: string;
@@ -32,11 +33,16 @@ interface ByobProduct {
   slug: string;
   category?: { name: string };
   primaryImage?: { imageUrl: string; altText?: string } | null;
+  stockStatus?: string;
   variants: {
     id: string;
+    sku?: string;
     weightGrams: number;
+    unit?: string;
+    packageType?: string;
     sellingPrice: number;
     mrp: number;
+    isAvailable?: boolean;
   }[];
 }
 
@@ -206,6 +212,7 @@ function BuildYourOwnBoxContent() {
   // Submission State
   const [isAddingHamper, setIsAddingHamper] = useState(false);
   const [hamperAddedSuccess, setHamperAddedSuccess] = useState(false);
+  const [hamperError, setHamperError] = useState<string | null>(null);
 
   // Sync when URL parameters change dynamically or restore localStorage draft
   useEffect(() => {
@@ -334,17 +341,52 @@ function BuildYourOwnBoxContent() {
     if (!isBoxFull || isAddingHamper) return;
 
     setIsAddingHamper(true);
+    setHamperError(null);
     try {
-      // 1. Add luxury box container packaging item to cart
+      // 1. Add luxury box container packaging item to cart using verified catalog snapshot
       if (selectedBox.variantId) {
-        await addItem(selectedBox.variantId, 1);
+        const boxMatch = getProductAndVariantById(selectedBox.variantId);
+        await addItem(selectedBox.variantId, 1, {
+          openDrawer: false,
+          productSnapshot: {
+            productId: boxMatch?.product.id || selectedBox.id,
+            productName: boxMatch?.product.name || selectedBox.name,
+            productSlug: boxMatch?.product.slug || "",
+            sku: boxMatch?.variant.sku,
+            weightGrams: boxMatch?.variant.weightGrams ?? 300,
+            unit: boxMatch?.variant.unit || "GRAMS",
+            packageType: boxMatch?.variant.packageType || "GIFT_BOX",
+            unitPrice: boxMatch?.variant.sellingPrice ?? selectedBox.basePrice,
+            mrp: boxMatch?.variant.mrp ?? selectedBox.basePrice,
+            imageUrl: boxMatch?.product.primaryImage?.imageUrl || null,
+            isAvailable: boxMatch ? boxMatch.variant.isAvailable !== false : true,
+            stockStatus: boxMatch?.product.stockStatus || "IN_STOCK",
+          },
+        });
       }
 
-      // 2. Add each filled jar variant to cart
+      // 2. Add each filled jar variant to cart using verified variant snapshot
       for (const prod of filledProducts) {
-        const variantId = prod.variants?.[0]?.id;
-        if (variantId) {
-          await addItem(variantId, 1);
+        const variant = prod.variants?.[0];
+        if (variant?.id) {
+          const fallbackMatch = getProductAndVariantById(variant.id);
+          await addItem(variant.id, 1, {
+            openDrawer: false,
+            productSnapshot: {
+              productId: prod.id,
+              productName: prod.name,
+              productSlug: prod.slug,
+              sku: variant.sku || fallbackMatch?.variant.sku,
+              weightGrams: variant.weightGrams,
+              unit: variant.unit || fallbackMatch?.variant.unit || "GRAMS",
+              packageType: variant.packageType || fallbackMatch?.variant.packageType || "JAR",
+              unitPrice: variant.sellingPrice,
+              mrp: variant.mrp,
+              imageUrl: prod.primaryImage?.imageUrl || getProductImageUrl(prod.slug) || null,
+              isAvailable: variant.isAvailable !== false,
+              stockStatus: prod.stockStatus || "IN_STOCK",
+            },
+          });
         }
       }
 
@@ -369,8 +411,11 @@ function BuildYourOwnBoxContent() {
       openDrawer();
       setHamperAddedSuccess(true);
       setTimeout(() => setHamperAddedSuccess(false), 4000);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to add hamper to cart", err);
+      const msg = err instanceof Error ? err.message : "Could not add hamper to cart. Please try again.";
+      setHamperError(msg);
+      setTimeout(() => setHamperError(null), 5000);
     } finally {
       setIsAddingHamper(false);
     }
@@ -699,6 +744,12 @@ function BuildYourOwnBoxContent() {
             <span className="text-[10px] text-[#5F6D65] block mb-4">
               Includes luxury packaging, customized sleeve, card, and all taxes.
             </span>
+
+            {hamperError && (
+              <p role="alert" className="mb-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                {hamperError}
+              </p>
+            )}
 
             <button
               type="button"

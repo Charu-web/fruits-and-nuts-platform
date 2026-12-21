@@ -47,6 +47,7 @@ function TasteMapContent() {
   const [activeTab, setActiveTab] = useState<"india" | "international">("india");
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
   const [addedSuccessId, setAddedSuccessId] = useState<string | null>(null);
+  const [cartActionError, setCartActionError] = useState<string | null>(null);
 
   // Synchronize state if URL query param changes (e.g. back/forward navigation)
   useEffect(() => {
@@ -80,16 +81,43 @@ function TasteMapContent() {
     }
   };
 
-  // Add to Bag handler using real cart context
-  const handleQuickAdd = async (variantId: string, productId: string) => {
+  // Add to Bag handler using unified cart context contract
+  const handleQuickAdd = async (product: (typeof STOREFRONT_PRODUCTS)[number]) => {
+    const primaryVariant = product.variants?.[0];
+    if (!primaryVariant) return;
+    if (product.stockStatus === "OUT_OF_STOCK" || primaryVariant.isAvailable === false) {
+      setCartActionError(`${product.name} is currently out of stock.`);
+      return;
+    }
+
     try {
-      setAddingProductId(productId);
-      await addItem(variantId, 1);
-      setAddedSuccessId(productId);
+      setCartActionError(null);
+      setAddingProductId(product.id);
+      await addItem(primaryVariant.id, 1, {
+        openDrawer: true,
+        productSnapshot: {
+          productId: product.id,
+          productName: product.name,
+          productSlug: product.slug,
+          sku: primaryVariant.sku,
+          weightGrams: primaryVariant.weightGrams,
+          unit: primaryVariant.unit,
+          packageType: primaryVariant.packageType,
+          unitPrice: primaryVariant.sellingPrice,
+          mrp: primaryVariant.mrp,
+          imageUrl: product.primaryImage?.imageUrl || null,
+          isAvailable: true,
+          stockStatus: product.stockStatus,
+        },
+      });
+      setAddedSuccessId(product.id);
       openDrawer();
       setTimeout(() => setAddedSuccessId(null), 2500);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to add to cart", err);
+      const msg = err instanceof Error ? err.message : "Could not add item to cart. Please try again.";
+      setCartActionError(msg);
+      setTimeout(() => setCartActionError(null), 4000);
     } finally {
       setAddingProductId(null);
     }
@@ -296,6 +324,12 @@ function TasteMapContent() {
                       <span className="text-[11px] text-stone-500">Official Retail Price</span>
                     </div>
 
+                    {cartActionError && (
+                      <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 mb-3">
+                        {cartActionError}
+                      </p>
+                    )}
+
                     {linkedProducts.length > 0 ? (
                       <div className="space-y-3">
                         {linkedProducts.map((product) => {
@@ -350,8 +384,8 @@ function TasteMapContent() {
                                 {primaryVariant && (
                                   <button
                                     type="button"
-                                    onClick={() => handleQuickAdd(primaryVariant.id, product.id)}
-                                    disabled={isAdding || isCartLoading}
+                                    onClick={() => handleQuickAdd(product)}
+                                    disabled={isAdding || isCartLoading || product.stockStatus === "OUT_OF_STOCK" || primaryVariant.isAvailable === false}
                                     className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl shadow-xs cursor-pointer border transition-all flex items-center gap-1.5 ${
                                       isSuccess
                                         ? "bg-emerald-700 text-white border-emerald-700"

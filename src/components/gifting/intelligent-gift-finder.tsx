@@ -14,7 +14,10 @@ import {
 } from "lucide-react";
 import { useCart } from "@/components/cart/cart-context";
 import { formatPrice } from "@/lib/utils";
-import { STOREFRONT_PRODUCTS } from "@/lib/catalog/storefront-catalog";
+import {
+  STOREFRONT_PRODUCTS,
+  getProductAndVariantById,
+} from "@/lib/catalog/storefront-catalog";
 
 interface GiftRecommendation {
   id: string;
@@ -39,6 +42,7 @@ export function IntelligentGiftFinder() {
   const [preference, setPreference] = useState<string>("classic");
   const [addingId, setAddingId] = useState<string | null>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
+  const [cartActionError, setCartActionError] = useState<string | null>(null);
 
   // Recommendations logic based on selections
   const getRecommendations = (): GiftRecommendation[] => {
@@ -180,13 +184,34 @@ export function IntelligentGiftFinder() {
 
   const handleAddToCart = async (rec: GiftRecommendation) => {
     try {
+      setCartActionError(null);
       setAddingId(rec.id);
-      await addItem(rec.variantId, 1);
+      const matched = getProductAndVariantById(rec.variantId);
+      await addItem(rec.variantId, 1, {
+        openDrawer: true,
+        productSnapshot: {
+          productId: matched?.product.id,
+          productName: matched?.product.name || rec.title,
+          productSlug: matched?.product.slug || rec.recommendedProductSlug,
+          sku: matched?.variant.sku,
+          weightGrams: matched?.variant.weightGrams ?? 500,
+          unit: matched?.variant.unit || "GRAMS",
+          packageType: matched?.variant.packageType || "GIFT_BOX",
+          unitPrice: matched?.variant.sellingPrice ?? rec.price,
+          mrp: matched?.variant.mrp ?? rec.mrp,
+          imageUrl: matched?.product.primaryImage?.imageUrl || rec.imageUrl,
+          isAvailable: matched ? matched.variant.isAvailable !== false : true,
+          stockStatus: matched?.product.stockStatus || "IN_STOCK",
+        },
+      });
       setAddedId(rec.id);
       openDrawer();
       setTimeout(() => setAddedId(null), 2500);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to add gift hamper", err);
+      const msg = err instanceof Error ? err.message : "Could not add hamper to cart. Please try again.";
+      setCartActionError(msg);
+      setTimeout(() => setCartActionError(null), 4000);
     } finally {
       setAddingId(null);
     }
@@ -392,6 +417,11 @@ export function IntelligentGiftFinder() {
               </div>
 
               {/* Action Buttons */}
+              {cartActionError && (
+                <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                  {cartActionError}
+                </p>
+              )}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                 <button
                   type="button"
