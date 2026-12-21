@@ -313,6 +313,28 @@ export class ProductService {
         productStockStatus = totalStock <= lowestBuffer ? "LOW_STOCK" : "IN_STOCK";
       }
 
+      const formattedVariants = activeVariants.map((v: any) => {
+        const stockAvailable = v.inventory?.stockAvailable ?? 0;
+        const buffer = v.inventory?.safetyBufferThreshold ?? 10;
+        const stockStatus = InventoryService.calculateStockStatus(stockAvailable, buffer);
+
+        return {
+          id: v.id,
+          sku: v.sku,
+          weightGrams: Number(v.weightGrams),
+          unit: v.unit,
+          packageType: v.packageType,
+          mrp: Number(v.mrp),
+          sellingPrice: Number(v.sellingPrice),
+          discountPercentage:
+            Number(v.mrp) > Number(v.sellingPrice)
+              ? Math.round(((Number(v.mrp) - Number(v.sellingPrice)) / Number(v.mrp)) * 100)
+              : 0,
+          stockStatus,
+          isAvailable: stockAvailable > 0,
+        };
+      });
+
       return {
         id: p.id,
         name: p.name,
@@ -351,7 +373,8 @@ export class ProductService {
               : 0,
         },
         stockStatus: productStockStatus,
-        variantsCount: activeVariants.length,
+        variantsCount: formattedVariants.length,
+        variants: formattedVariants,
         createdAt: p.createdAt,
       };
     });
@@ -364,6 +387,43 @@ export class ProductService {
       const maxSellingPrice = prices.length > 0 ? Math.max(...prices) : 0;
       const minMrp = mrps.length > 0 ? Math.min(...mrps) : 0;
       const maxMrp = mrps.length > 0 ? Math.max(...mrps) : 0;
+
+      const formattedDevVariants = activeVars.map((v: any) => {
+        const stockAvailable = v.inventory?.stockAvailable ?? 0;
+        const buffer = v.inventory?.safetyBufferThreshold ?? 10;
+        const stockStatus = InventoryService.calculateStockStatus(stockAvailable, buffer);
+
+        return {
+          id: v.id,
+          sku: v.sku,
+          weightGrams: Number(v.weightGrams),
+          unit: v.unit,
+          packageType: v.packageType,
+          mrp: Number(v.mrp),
+          sellingPrice: Number(v.sellingPrice),
+          discountPercentage:
+            Number(v.mrp) > Number(v.sellingPrice)
+              ? Math.round(((Number(v.mrp) - Number(v.sellingPrice)) / Number(v.mrp)) * 100)
+              : 0,
+          stockStatus,
+          isAvailable: stockAvailable > 0,
+        };
+      });
+
+      const devTotalStock = activeVars.reduce(
+        (acc: number, v: any) => acc + (v.inventory?.stockAvailable ?? 0),
+        0
+      );
+      const devLowestBuffer =
+        activeVars.length > 0
+          ? Math.min(...activeVars.map((v: any) => v.inventory?.safetyBufferThreshold ?? 10))
+          : 10;
+      const devProductStockStatus: StockStatus =
+        devTotalStock > 0
+          ? devTotalStock <= devLowestBuffer
+            ? "LOW_STOCK"
+            : "IN_STOCK"
+          : "OUT_OF_STOCK";
 
       allFormatted.push({
         id: dp.id,
@@ -389,8 +449,9 @@ export class ProductService {
           maxMrp,
           discountPercentage: minMrp > minSellingPrice ? Math.round(((minMrp - minSellingPrice) / minMrp) * 100) : 0,
         },
-        stockStatus: "IN_STOCK",
-        variantsCount: activeVars.length,
+        stockStatus: devProductStockStatus,
+        variantsCount: formattedDevVariants.length,
+        variants: formattedDevVariants,
         createdAt: dp.createdAt,
       });
     }

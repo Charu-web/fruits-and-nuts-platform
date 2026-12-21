@@ -27,6 +27,8 @@ export function CartDrawer() {
   const {
     items,
     summary,
+    cartError,
+    clearCartError,
     isDrawerOpen,
     closeDrawer,
     updateQuantity,
@@ -169,6 +171,24 @@ export function CartDrawer() {
               />
             </div>
           </div>
+
+          {/* Cart Error Banner */}
+          {cartError && (
+            <div
+              role="alert"
+              className="mx-4 mt-3 p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between gap-2 text-xs text-rose-700"
+            >
+              <span>{cartError}</span>
+              <button
+                type="button"
+                onClick={clearCartError}
+                aria-label="Dismiss error"
+                className="text-rose-500 hover:text-rose-800 shrink-0 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
 
           {/* Items List */}
           <div className="flex-1 overflow-y-auto p-4 divide-y divide-[#E5DEC9]">

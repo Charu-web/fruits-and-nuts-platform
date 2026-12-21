@@ -206,12 +206,29 @@ export function SommelierConcierge() {
     if (product.stockStatus === "OUT_OF_STOCK") return;
     if (!product.variants || product.variants.length === 0) return;
     const defaultVariant = product.variants[0];
+    if (defaultVariant.isAvailable === false) return;
     if (addingItemMap[product.id]) return;
 
     setAddingItemMap((prev) => ({ ...prev, [product.id]: true }));
     setCartError(null);
     try {
-      await addItem(defaultVariant.id, 1);
+      await addItem(defaultVariant.id, 1, {
+        openDrawer: true,
+        productSnapshot: {
+          productId: product.id,
+          productName: product.name,
+          productSlug: product.slug,
+          sku: defaultVariant.sku,
+          weightGrams: defaultVariant.weightGrams,
+          unit: defaultVariant.unit,
+          packageType: defaultVariant.packageType,
+          unitPrice: defaultVariant.sellingPrice,
+          mrp: defaultVariant.mrp,
+          imageUrl: product.primaryImage?.imageUrl || null,
+          isAvailable: true,
+          stockStatus: product.stockStatus,
+        },
+      });
       setAddedItemMap((prev) => ({ ...prev, [product.id]: true }));
       openDrawer();
       setTimeout(() => {

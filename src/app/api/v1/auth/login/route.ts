@@ -3,7 +3,13 @@ import { AuthService } from "@/services/auth.service";
 import { apiSuccess, apiError } from "@/lib/api-response";
 import { validateRequest } from "@/lib/validation";
 import { LoginSchema } from "@/lib/validation/auth.schema";
-import { enforceRateLimit, setSessionCookie } from "@/lib/auth";
+import {
+  clearGuestCartCookie,
+  enforceRateLimit,
+  getGuestCartTokenFromRequest,
+  setSessionCookie,
+} from "@/lib/auth";
+import { CartService } from "@/services/cart.service";
 import { getRequestId } from "@/lib/request-context";
 
 export async function POST(request: NextRequest) {
@@ -31,6 +37,17 @@ export async function POST(request: NextRequest) {
 
     // 4. Set secure session cookie
     await setSessionCookie(result.token);
+
+    // 5. Merge any active guest cart into the authenticated user's cart
+    try {
+      const guestToken = await getGuestCartTokenFromRequest(request);
+      if (guestToken && result.user?.id) {
+        await CartService.mergeGuestCartIntoUser(guestToken, result.user.id);
+        await clearGuestCartCookie();
+      }
+    } catch (mergeErr) {
+      console.warn("[Login] Non-blocking guest cart merge warning:", mergeErr);
+    }
 
     return apiSuccess(result, 200, { requestId });
   } catch (error) {

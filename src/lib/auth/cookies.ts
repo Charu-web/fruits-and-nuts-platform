@@ -3,6 +3,61 @@ import { env } from "@/config/env";
 import { verifySessionToken, SessionUser } from "./tokens";
 
 export const SESSION_COOKIE_NAME = "fn_session";
+export const GUEST_CART_COOKIE_NAME = "fn_guest_cart";
+const GUEST_CART_MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
+
+/**
+ * Sets the secure HttpOnly guest cart session cookie on the outgoing response.
+ */
+export async function setGuestCartCookie(token: string): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(GUEST_CART_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: GUEST_CART_MAX_AGE_SECONDS,
+  });
+}
+
+/**
+ * Clears the guest cart session cookie (e.g. after merging into an authenticated user cart).
+ */
+export async function clearGuestCartCookie(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(GUEST_CART_COOKIE_NAME);
+}
+
+/**
+ * Extracts the guest cart session token from incoming request cookies.
+ */
+export async function getGuestCartTokenFromRequest(request?: Request): Promise<string | null> {
+  let token: string | undefined;
+
+  if (request) {
+    const cookieHeader = request.headers.get("cookie");
+    if (cookieHeader) {
+      const match = cookieHeader
+        .split(";")
+        .map((c) => c.trim())
+        .find((c) => c.startsWith(`${GUEST_CART_COOKIE_NAME}=`));
+      if (match) {
+        token = match.substring(GUEST_CART_COOKIE_NAME.length + 1).trim();
+      }
+    }
+  }
+
+  if (!token) {
+    try {
+      const cookieStore = await cookies();
+      token = cookieStore.get(GUEST_CART_COOKIE_NAME)?.value;
+    } catch {
+      // Called outside Next.js request AsyncLocalStorage context
+    }
+  }
+
+  return token || null;
+}
 
 /**
  * Sets the secure HttpOnly session cookie on the outgoing response.

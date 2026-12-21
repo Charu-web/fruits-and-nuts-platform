@@ -40,7 +40,7 @@ interface WishlistProduct {
 }
 
 export default function WishlistPage() {
-  const { addItem, openDrawer } = useCart();
+  const { addItem, openDrawer, refreshCart } = useCart();
   const [items, setItems] = useState<WishlistProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isMovingId, setIsMovingId] = useState<string | null>(null);
@@ -208,6 +208,7 @@ export default function WishlistPage() {
         });
 
         if (res.ok) {
+          await refreshCart();
           await handleRemove(item);
           openDrawer();
           setSuccessNote(`Moved "${item.name}" to your shopping bag.`);
@@ -217,7 +218,24 @@ export default function WishlistPage() {
       }
 
       // Fallback client cart addition
-      await addItem(item.variantId, 1);
+      await addItem(item.variantId, 1, {
+        openDrawer: true,
+        productSnapshot: {
+          productId: item.productId,
+          productName: item.name,
+          productSlug: item.slug,
+          sku: item.sku,
+          weightGrams: item.weightGrams,
+          unit: item.unit,
+          packageType: item.packageType,
+          unitPrice: item.sellingPrice,
+          mrp: item.mrp,
+          imageUrl: item.primaryImageUrl,
+          stockAvailable: item.stockAvailable,
+          isAvailable: item.isAvailable,
+          stockStatus: item.stockStatus,
+        },
+      });
 
       await handleRemove(item);
       openDrawer();
