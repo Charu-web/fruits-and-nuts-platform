@@ -89,6 +89,7 @@ interface CartContextType {
   cart: CartObject;
   isLoading: boolean;
   isCartLoading: boolean;
+  isCartHydrated: boolean;
   cartError: string | null;
   clearCartError: () => void;
   isDrawerOpen: boolean;
@@ -326,6 +327,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItemData[]>([]);
   const [summary, setSummary] = useState<CartSummaryData>(INITIAL_SUMMARY);
   const [isLoading, setIsLoading] = useState(false);
+  const [isCartHydrated, setIsCartHydrated] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [cartError, setCartError] = useState<string | null>(null);
 
@@ -524,6 +526,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       );
       commitState(localItems, localSummary, false);
     } finally {
+      setIsCartHydrated(true);
       setIsLoading(false);
     }
   }, [applyServerCart, buildSummaryFromItems, commitState]);
@@ -784,6 +787,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       );
       commitState(updated, nextSummary, true);
     } finally {
+      setIsCartHydrated(true);
       setIsLoading(false);
     }
   };
@@ -820,6 +824,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       );
       commitState(updated, nextSummary, true);
     } finally {
+      setIsCartHydrated(true);
       setIsLoading(false);
     }
   };
@@ -932,6 +937,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         cart,
         isLoading,
         isCartLoading: isLoading,
+        isCartHydrated,
         cartError,
         clearCartError,
         isDrawerOpen,

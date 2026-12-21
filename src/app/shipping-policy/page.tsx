@@ -2,7 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Shipping & Cold-Chain Policy | M/S Fruits & Nuts",
+  title: "Shipping & Cold-Chain Policy ",
   description: "Express shipping timelines and temperature-controlled delivery policies.",
 };
 

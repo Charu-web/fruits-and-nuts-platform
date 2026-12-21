@@ -4,7 +4,7 @@ import { Metadata } from "next";
 import { Sparkles, ShieldCheck, Mountain, Leaf, Award, Compass, HeartHandshake } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "About Our Royal Harvests | M/S Fruits & Nuts",
+  title: "About Our Royal Harvests ",
   description:
     "Discover the heritage and sourcing philosophy of M/S Fruits & Nuts. Handpicked single-origin harvests from Kashmir, Jordan, and the world's royal terroirs.",
 };

@@ -2,7 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Refund & Replacement Policy | M/S Fruits & Nuts",
+  title: "Refund & Replacement Policy ",
   description: "Guidelines on returns, damage replacements, and refunds.",
 };
 

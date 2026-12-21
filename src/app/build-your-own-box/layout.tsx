@@ -5,13 +5,13 @@ export const metadata: Metadata = {
   description:
     "Curate a personalized gourmet gift box. Select handcrafted pine or silk dual-layer caskets and fill them with your choice of royal dry fruits.",
   alternates: {
-    canonical: "https://www.fruitsandnuts.co.in/build-your-own-box",
+    canonical: "https://fruitsandnuts.co.in/build-your-own-box",
   },
   openGraph: {
     title: "Build Your Own Box (BYOB) — Bespoke Luxury Caskets | M/S Fruits & Nuts",
     description:
       "Curate a personalized gourmet gift box. Select handcrafted pine or silk dual-layer caskets and fill them with your choice of royal dry fruits.",
-    url: "https://www.fruitsandnuts.co.in/build-your-own-box",
+    url: "https://fruitsandnuts.co.in/build-your-own-box",
     siteName: "M/S Fruits & Nuts",
     locale: "en_IN",
     type: "website",

@@ -2,7 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | M/S Fruits & Nuts",
+  title: "Privacy Policy ",
   description: "Privacy Policy and data governance compliance for M/S Fruits & Nuts.",
 };
 

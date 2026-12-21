@@ -544,81 +544,6 @@ function ProductListingViewInner({
 
         {/* MAIN PRODUCT GRID & CONTROLS */}
         <main className="lg:col-span-3 space-y-5">
-          {/* Active Filter Chips Bar */}
-          {hasActiveFilters && (
-            <div className="flex flex-wrap items-center gap-2 p-3 bg-white rounded-lg border border-[#E5DEC9]">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#987B3E]">Active Filters:</span>
-              {selectedCategory && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF7F0] border border-[#E5DEC9] text-xs font-medium text-[#173D2C]">
-                  <span>Category: {categories.find((c) => c.slug === selectedCategory)?.name || selectedCategory}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory("");
-                      setCurrentPage(1);
-                    }}
-                    className="hover:text-rose-600 font-bold ml-1 cursor-pointer"
-                  >
-                    ×
-                  </button>
-                </span>
-              )}
-              {(minPrice || maxPrice) && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF7F0] border border-[#E5DEC9] text-xs font-medium text-[#173D2C]">
-                  <span>Price: {minPrice ? `₹${minPrice}` : "₹0"} - {maxPrice ? `₹${maxPrice}` : "Any"}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMinPrice("");
-                      setMaxPrice("");
-                      setCurrentPage(1);
-                    }}
-                    className="hover:text-rose-600 font-bold ml-1 cursor-pointer"
-                  >
-                    ×
-                  </button>
-                </span>
-              )}
-              {inStockOnly && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF7F0] border border-[#E5DEC9] text-xs font-medium text-[#173D2C]">
-                  <span>In Stock Only</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInStockOnly(false);
-                      setCurrentPage(1);
-                    }}
-                    className="hover:text-rose-600 font-bold ml-1 cursor-pointer"
-                  >
-                    ×
-                  </button>
-                </span>
-              )}
-              {searchQuery && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF7F0] border border-[#E5DEC9] text-xs font-medium text-[#173D2C]">
-                  <span>Query: &ldquo;{searchQuery}&rdquo;</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setCurrentPage(1);
-                    }}
-                    className="hover:text-rose-600 font-bold ml-1 cursor-pointer"
-                  >
-                    ×
-                  </button>
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="text-xs font-bold text-[#987B3E] hover:text-[#173D2C] underline ml-auto cursor-pointer"
-              >
-                Clear All
-              </button>
-            </div>
-          )}
-
           {/* Top Bar: Sort, Count, WhatsApp Shopping, Mobile Filter Trigger */}
           <div className="bg-white p-4 rounded-lg border border-[#E5DEC9] flex flex-wrap items-center justify-between gap-4 shadow-xs">
             <div className="flex items-center gap-3">
@@ -701,6 +626,12 @@ function ProductListingViewInner({
                 <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-[#173D2C] text-[#FAF7F0]">
                   Max: ₹{maxPrice}
                   <button type="button" onClick={() => setMaxPrice("")} aria-label="Remove maximum price filter" className="hover:text-[#D4B776] cursor-pointer">✕</button>
+                </span>
+              )}
+              {inStockOnly && (
+                <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-[#173D2C] text-[#FAF7F0]">
+                  In Stock Only
+                  <button type="button" onClick={() => setInStockOnly(false)} aria-label="Remove in stock filter" className="hover:text-[#D4B776] cursor-pointer">✕</button>
                 </span>
               )}
               <button

@@ -2,7 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions | M/S Fruits & Nuts",
+  title: "Terms & Conditions ",
   description: "Terms and conditions of sale and platform usage.",
 };
 

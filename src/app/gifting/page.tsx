@@ -6,7 +6,7 @@ import { GiftingCollectionsGrid } from "@/components/gifting/gifting-collections
 import { IntelligentGiftFinder } from "@/components/gifting/intelligent-gift-finder";
 
 export const metadata: Metadata = {
-  title: "Occasions Gifting & Bespoke Hampers | M/S Fruits & Nuts",
+  title: "Occasions Gifting & Bespoke Hampers ",
   description: "Explore handcrafted luxury dry fruit gift boxes, corporate hampers, festive wedding collections, and custom wax-sealed gifting.",
 };
 
