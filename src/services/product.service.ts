@@ -260,8 +260,6 @@ export class ProductService {
         db.product.count({ where }),
         db.product.findMany({
           where,
-          skip,
-          take: limit,
           orderBy,
           include: {
             category: { select: { id: true, name: true, slug: true } },
@@ -456,11 +454,29 @@ export class ProductService {
       });
     }
 
-    if (category) {
-      allFormatted = allFormatted.filter(
-        (p) =>
-          p.category?.slug === category ||
-          (category === "dry-fruits" && (p.category?.slug === "fruits-and-nuts" || p.category?.slug === "dry-fruits"))
+    if (category && category !== "all") {
+      const cleanCat = category.toLowerCase().trim();
+      const categoryAliases: Record<string, string[]> = {
+        dates: ["dates-khajoor", "dates"],
+        "dates-khajoor": ["dates-khajoor", "dates"],
+        seeds: ["seeds", "super-seeds"],
+        "super-seeds": ["seeds", "super-seeds"],
+        tea: ["tea", "artisan-tea"],
+        "artisan-tea": ["tea", "artisan-tea"],
+        chocolates: ["chocolates", "gourmet-chocolates"],
+        "gourmet-chocolates": ["chocolates", "gourmet-chocolates"],
+        gifting: ["gifting", "luxury-gifting"],
+        "luxury-gifting": ["gifting", "luxury-gifting"],
+        combos: ["combos", "value-combos"],
+        "value-combos": ["combos", "value-combos"],
+        "mouth-fresheners": ["mouth-fresheners"],
+        "dry-fruits": ["dry-fruits", "fruits-and-nuts"],
+        "fruits-and-nuts": ["fruits-and-nuts", "dry-fruits"],
+        specialty: ["specialty", "specialty-products"],
+      };
+      const allowedSlugs = new Set(categoryAliases[cleanCat] || [cleanCat]);
+      allFormatted = allFormatted.filter((p) =>
+        allowedSlugs.has((p.category?.slug || "").toLowerCase())
       );
     }
     if (search) {
@@ -469,6 +485,46 @@ export class ProductService {
         (p) => p.name?.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q) || p.skuBase?.toLowerCase().includes(q)
       );
     }
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      allFormatted = allFormatted.filter((p) => {
+        const variantPrices =
+          Array.isArray(p.variants) && p.variants.length > 0
+            ? p.variants.map((v: any) => Number(v.sellingPrice))
+            : [Number(p.priceRange?.minSellingPrice ?? 0)];
+        return variantPrices.some((price: number) => {
+          if (minPrice !== undefined && price < minPrice) return false;
+          if (maxPrice !== undefined && price > maxPrice) return false;
+          return true;
+        });
+      });
+    }
+    if (inStockOnly) {
+      allFormatted = allFormatted.filter((p) => p.stockStatus !== "OUT_OF_STOCK");
+    }
+    if (isFeatured !== undefined) {
+      allFormatted = allFormatted.filter((p) => Boolean(p.isFeatured) === isFeatured);
+    }
+    if (isByobEligible !== undefined) {
+      allFormatted = allFormatted.filter((p) => Boolean(p.isByobEligible) === isByobEligible);
+    }
+
+    // Unified authoritative sorting across DB and fallback catalog products
+    allFormatted.sort((a, b) => {
+      if (sort === "price_asc") {
+        return (a.priceRange?.minSellingPrice ?? 0) - (b.priceRange?.minSellingPrice ?? 0);
+      }
+      if (sort === "price_desc") {
+        return (b.priceRange?.minSellingPrice ?? 0) - (a.priceRange?.minSellingPrice ?? 0);
+      }
+      if (sort === "name_asc") {
+        return (a.name || "").localeCompare(b.name || "");
+      }
+      if (sort === "featured") {
+        const featDiff = Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+        if (featDiff !== 0) return featDiff;
+      }
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
 
     const finalTotal = allFormatted.length;
     const pagedItems = allFormatted.slice(skip, skip + limit);
